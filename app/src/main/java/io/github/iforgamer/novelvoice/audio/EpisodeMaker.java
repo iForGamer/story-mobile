@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.Dialogue;
 import io.github.iforgamer.novelvoice.book.Line;
 import io.github.iforgamer.novelvoice.book.TextSplitter;
 
@@ -22,13 +24,15 @@ import io.github.iforgamer.novelvoice.book.TextSplitter;
  */
 public class EpisodeMaker {
     private static final int GAP_MS = 380;
+    private static final int SAME_PARAGRAPH_GAP_MS = 120;
     private static final int CHAPTER_GAP_MS = 1100;
     private static final int[] WAIT_SECONDS = {2, 6, 20, 60};
     /** Nobody speaks faster than this. A shorter recording lost its end. */
     private static final double MOST_CHARS_PER_SECOND = 60;
 
     public interface Voice {
-        void save(String text, File file) throws IOException, InterruptedException;
+        /** `dialogue`: a character speaks, which can have a voice of its own. */
+        void save(String text, File file, boolean dialogue) throws IOException, InterruptedException;
     }
 
     public interface Progress {
@@ -40,6 +44,8 @@ public class EpisodeMaker {
     private final String voiceKey;
     private final File folder;
     private final int speed;
+    private String dialogueKey; // null: one voice for everything
+    private UnaryOperator<String> say = UnaryOperator.identity();
 
     public EpisodeMaker(Voice voice, String voiceKey, int speed, File folder) {
         this.voice = voice;
@@ -48,12 +54,29 @@ public class EpisodeMaker {
         this.folder = folder;
     }
 
+    /** Uses a second voice for what characters say. */
+    public EpisodeMaker dialogue(String key) {
+        dialogueKey = key;
+        return this;
+    }
+
+    /** Changes only what is said. The text to read along stays as it is. */
+    public EpisodeMaker say(UnaryOperator<String> change) {
+        say = change;
+        return this;
+    }
+
     private static final class Piece {
         final File file;
         final String text;
-        final boolean startsChapter, title;
+        final String said;
+        final boolean startsChapter, title, spoken, continues;
 
-        Piece(File file, String text, boolean startsChapter, boolean title) {
+        Piece(File file, String text, String said, boolean startsChapter, boolean title,
+                boolean spoken, boolean continues) {
+            this.said = said;
+            this.spoken = spoken;
+            this.continues = continues;
             this.file = file;
             this.text = text;
             this.startsChapter = startsChapter;
@@ -78,8 +101,16 @@ public class EpisodeMaker {
         for (Chapter chapter : chapters) {
             boolean first = true;
             for (String text : TextSplitter.split(chapter)) {
-                pieces.add(new Piece(new File(folder, name(text)), text, first,
-                        first && TextSplitter.hasWords(chapter.title)));
+                boolean title = first && TextSplitter.hasWords(chapter.title);
+                if (dialogueKey == null || title) {
+                    pieces.add(piece(text, first, title, false, false));
+                } else {
+                    boolean start = first;
+                    for (Dialogue.Run run : Dialogue.split(text)) {
+                        pieces.add(piece(run.text, start, false, run.spoken, run.continues));
+                        start = false;
+                    }
+                }
                 first = false;
             }
         }
@@ -93,8 +124,14 @@ public class EpisodeMaker {
         return join(pieces, output, progress);
     }
 
+    private Piece piece(String text, boolean startsChapter, boolean title, boolean spoken, boolean continues) {
+        String said = say.apply(text);
+        return new Piece(new File(folder, name(said, spoken ? dialogueKey : voiceKey)), text, said,
+                startsChapter, title, spoken, continues);
+    }
+
     /** The name comes from the text and the voice, so a change records it again. */
-    private String name(String text) {
+    private static String name(String text, String voiceKey) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256")
                     .digest((voiceKey + "|" + text).getBytes(StandardCharsets.UTF_8));
@@ -120,8 +157,8 @@ public class EpisodeMaker {
         for (int attempt = 0; ; attempt++) {
             try {
                 partial.delete();
-                voice.save(piece.text, partial);
-                double least = piece.text.length() / (MOST_CHARS_PER_SECOND * Math.max(1, speed / 100.0));
+                voice.save(piece.said, partial, piece.spoken);
+                double least = piece.said.length() / (MOST_CHARS_PER_SECOND * Math.max(1, speed / 100.0));
                 if (Wav.read(partial).trimmed().seconds() < least) {
                     throw new IOException("The voice app returned no sound. Is it online?");
                 }
@@ -176,15 +213,17 @@ public class EpisodeMaker {
                     out = open(output, rate, channels);
                 } else {
                     if (wav.rate != rate || wav.channels != channels) {
-                        throw new IOException("The voice changed in the middle. Make this episode again.");
+                        throw new IOException(dialogueKey == null ? "The voice changed in the middle. Make this episode again."
+                                : "These two voices don't fit together. Choose another dialogue voice.");
                     }
                     short[] gap = Wav.silence(rate, channels,
-                            pieces.get(i).startsChapter ? CHAPTER_GAP_MS : GAP_MS);
+                            pieces.get(i).startsChapter ? CHAPTER_GAP_MS
+                                    : pieces.get(i).continues ? SAME_PARAGRAPH_GAP_MS : GAP_MS);
                     out.write(gap);
                     samples += gap.length;
                 }
                 Line.addPiece(lines, pieces.get(i).text, pieces.get(i).title,
-                        samples / (double) channels / rate, wav.seconds());
+                        samples / (double) channels / rate, wav.seconds(), pieces.get(i).continues);
                 out.write(wav.samples);
                 samples += wav.samples.length;
             }

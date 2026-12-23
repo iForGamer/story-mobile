@@ -21,6 +21,15 @@ voice one sentence at a time. A finished file has no such pauses.
 mark of a page that isn't story, such as contents or credits, or open the chapter and tap
 the paragraphs to leave out. Pages with only pictures are left out by themselves.
 
+Hold a paragraph there to leave that line out of **every** chapter, or to open **Word
+fixes** (also in the menu of the novel): write a name the way it sounds, and the voice says
+that. The text on the screen stays the same.
+
+**Voice and speed** can use a second voice for dialogue. It takes longer, because every
+change of voice is a recording of its own.
+
+The menu of a novel can delete the audio you heard, once or always. The text stays.
+
 Tap a finished episode to play it. The text follows the voice, a tap on a paragraph jumps
 there, and it remembers where you stopped. It has a speed setting and a sleep timer, and it
 works with the screen off, with headphone buttons and in the car. The files also play in any
@@ -71,6 +80,8 @@ variables, Actions**, add two repository secrets:
 | `book/Html` | Gets the text out of a page, even when its HTML has mistakes |
 | `book/ChapterFinder` | Finds the chapters inside a page that has many |
 | `book/Cleaner` | Removes notes that aren't story, and repeated titles |
+| `book/Fixes` | How words are said, and lines to leave out everywhere |
+| `book/Dialogue` | Finds what characters say, by the quotation marks |
 | `book/Library` | Saves novels, episodes and the queue as JSON files |
 | `book/TextSplitter` | Cuts text into pieces of up to 700 letters, after a sentence |
 | `audio/Speaker` | Asks a voice app to save a piece, and waits |

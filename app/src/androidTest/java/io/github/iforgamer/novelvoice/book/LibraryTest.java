@@ -126,4 +126,33 @@ public class LibraryTest {
         library.add("One", chapters(5, 8000)); // new chapters keep your choices
         assertTrue(library.text(id, 1).get(0).skip);
     }
+
+    @Test public void fixesAreKeptForEveryChapter() throws Exception {
+        List<Chapter> chapters = new ArrayList<>();
+        for (int i = 1; i <= 3; i++) {
+            chapters.add(new Chapter("Chapter " + i, new ArrayList<>(List.of("Read page " + i + " on my site!", "Story " + i))));
+        }
+        String id = library.add("One", chapters).id;
+        Fixes fixes = library.fixes(id);
+        fixes.lines.add("Read page 1 on my site!");
+        fixes.words.put("Xu", "Shoo");
+        library.saveFixes(id, fixes);
+        library = new Library(folder.getRoot());
+        for (Chapter c : library.spoken(id, 1)) assertEquals(1, c.paragraphs.size());
+        assertEquals("Shoo", library.fixes(id).say("Xu"));
+        library.delete(id);
+        assertTrue(library.fixes(id).words.isEmpty());
+    }
+
+    @Test public void onlyHeardAudioIsForgotten() throws Exception {
+        String id = library.add("One", chapters(2, 8000)).id;
+        library.queue(id, List.of(1));
+        library.update(id, 1, e -> { e.state = State.DONE; e.audio = "content://1"; });
+        assertEquals("", library.forgetAudio(id, 1));
+        library.listened(id, 1, 0, true);
+        assertEquals("content://1", library.forgetAudio(id, 1));
+        assertEquals(State.NEW, library.book(id).episode(1).state);
+        assertTrue(library.book(id).episode(1).heard);
+        assertEquals("", library.forgetAudio(id, 1));
+    }
 }

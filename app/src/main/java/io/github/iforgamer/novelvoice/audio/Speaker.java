@@ -31,6 +31,8 @@ public final class Speaker implements AutoCloseable {
     private static final String AFTER = "-after";
 
     private final TextToSpeech speech;
+    private Voice story, dialogue; // dialogue is null when one voice reads everything
+    private boolean inDialogue;
     private final Map<String, CompletableFuture<String>> running = new ConcurrentHashMap<>();
 
     public Speaker(Context context, VoiceSettings settings) throws IOException, InterruptedException {
@@ -46,7 +48,11 @@ public final class Speaker implements AutoCloseable {
                 throw new IOException("The voice app didn't start. Choose another one in Voice and speed.");
             }
             speech.setOnUtteranceProgressListener(listener);
-            apply(speech, settings, speech.getVoices());
+            Set<Voice> voices = speech.getVoices();
+            apply(speech, settings, voices);
+            dialogue = find(settings.dialogue(), voices);
+            if (dialogue != null) story = speech.getVoice();
+            if (story == null) dialogue = null; // no way back to the first voice
         } catch (IOException | InterruptedException e) {
             speech.shutdown();
             throw e;
@@ -55,14 +61,8 @@ public final class Speaker implements AutoCloseable {
 
     /** Sets the voice, speed and pitch. It can be slow: don't use it on the main thread. */
     public static void apply(TextToSpeech speech, VoiceSettings settings, Set<Voice> voices) {
-        boolean found = false;
-        if (!settings.voice().isEmpty() && voices != null) {
-            for (Voice voice : voices) {
-                if (voice.getName().equals(settings.voice())) {
-                    found = speech.setVoice(voice) == TextToSpeech.SUCCESS;
-                }
-            }
-        }
+        Voice chosen = find(settings.voice(), voices);
+        boolean found = chosen != null && speech.setVoice(chosen) == TextToSpeech.SUCCESS;
         // Android starts with the phone's language. The books are in English.
         Voice now = found ? null : speech.getVoice();
         if (!found && (now == null || !now.getLocale().getLanguage().equals("en"))) {
@@ -72,8 +72,19 @@ public final class Speaker implements AutoCloseable {
         speech.setPitch(settings.pitch() / 100f);
     }
 
+    /** Null when nothing is chosen, or the voice app doesn't have it any more. */
+    public static Voice find(String name, Set<Voice> voices) {
+        if (name.isEmpty() || voices == null) return null;
+        for (Voice voice : voices) if (voice.getName().equals(name)) return voice;
+        return null;
+    }
+
     /** Saves the text as a .wav file. */
-    public void save(String text, File file) throws IOException, InterruptedException {
+    public void save(String text, File file, boolean spoken) throws IOException, InterruptedException {
+        if (dialogue != null && spoken != inDialogue) {
+            speech.setVoice(spoken ? dialogue : story);
+            inDialogue = spoken;
+        }
         String id = UUID.randomUUID().toString();
         CompletableFuture<String> done = new CompletableFuture<>();
         running.put(id, done);

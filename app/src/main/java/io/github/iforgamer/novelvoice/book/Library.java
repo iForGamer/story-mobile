@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -23,6 +24,7 @@ import java.util.TreeSet;
  *
  *   books/ID/book.json   the title, and the state of every episode
  *   books/ID/7.json      the text of episode 7, and what to leave out of it
+ *   books/ID/fixes.json  how words are said, and lines to leave out everywhere
  *   books/ID/7.times.json  when the voice reads each paragraph of it
  *
  * The screens and the background work use the same object, so every method is
@@ -186,7 +188,8 @@ public final class Library {
     /** The text for the voice: without what you left out in the preview. */
     public synchronized List<Chapter> spoken(String id, int number) throws IOException {
         List<Chapter> chapters = new ArrayList<>();
-        for (Chapter c : text(id, number)) if (!c.skip) chapters.add(c.spoken());
+        Fixes fixes = fixes(id);
+        for (Chapter c : text(id, number)) if (!c.skip) chapters.add(c.spoken(fixes));
         return chapters;
     }
 
@@ -200,6 +203,53 @@ public final class Library {
         chapter.leftOut.clear();
         chapter.leftOut.addAll(chosen);
         saveText(id, number, chapters);
+    }
+
+    public synchronized Fixes fixes(String id) {
+        Fixes fixes = new Fixes();
+        File file = new File(folder, id + "/fixes.json");
+        if (!file.isFile()) return fixes;
+        try {
+            JSONObject json = new JSONObject(read(file));
+            JSONArray words = json.getJSONArray("words"), lines = json.getJSONArray("lines");
+            for (int i = 0; i < words.length(); i++) {
+                fixes.words.put(words.getJSONArray(i).getString(0), words.getJSONArray(i).getString(1));
+            }
+            for (int i = 0; i < lines.length(); i++) fixes.lines.add(lines.getString(i));
+        } catch (JSONException | IOException e) {
+            // Damaged: the story can still be read without them.
+        }
+        return fixes;
+    }
+
+    public synchronized void saveFixes(String id, Fixes fixes) throws IOException {
+        JSONArray words = new JSONArray();
+        for (Map.Entry<String, String> word : fixes.words.entrySet()) {
+            words.put(new JSONArray(List.of(word.getKey(), word.getValue())));
+        }
+        try {
+            write(new File(folder, id + "/fixes.json"), new JSONObject().put("words", words)
+                    .put("lines", new JSONArray(fixes.lines)).toString());
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
+     * Forgets the audio of an episode you heard, and returns the address of the
+     * file to delete. Empty when there is nothing to delete.
+     */
+    public synchronized String forgetAudio(String id, int number) throws IOException {
+        Book book = load(id);
+        Episode episode = book == null ? null : book.episode(number);
+        if (episode == null || episode.state != State.DONE || !episode.heard) return "";
+        String audio = episode.audio;
+        episode.audio = "";
+        episode.state = State.NEW;
+        episode.percent = 0;
+        episode.position = 0;
+        save(book);
+        return audio;
     }
 
     /** The text to read along. Older episodes have no saved times, so those are guessed. */

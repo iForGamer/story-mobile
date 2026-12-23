@@ -138,7 +138,7 @@ public final class SaveFolder {
         }
     }
 
-    void delete(Uri file) {
+    public void delete(Uri file) {
         try {
             if (DocumentsContract.isTreeUri(file)) DocumentsContract.deleteDocument(files, file);
             else files.delete(file, null, null);

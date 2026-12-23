@@ -21,6 +21,11 @@ public final class VoiceSettings {
         return saved.getString("voice", "");
     }
 
+    /** The voice for what characters say. Empty: the same voice as the story. */
+    public String dialogue() {
+        return saved.getString("dialogue", "");
+    }
+
     /** 100 is normal. */
     public int speed() {
         return saved.getInt("speed", 100);
@@ -31,11 +36,15 @@ public final class VoiceSettings {
     }
 
     public void setEngine(String engine) {
-        saved.edit().putString("engine", engine).putString("voice", "").apply();
+        saved.edit().putString("engine", engine).putString("voice", "").putString("dialogue", "").apply();
     }
 
     public void setVoice(String voice) {
         saved.edit().putString("voice", voice).apply();
+    }
+
+    public void setDialogue(String voice) {
+        saved.edit().putString("dialogue", voice).apply();
     }
 
     public void setSpeed(int percent) {
@@ -48,6 +57,10 @@ public final class VoiceSettings {
 
     /** Changes when any of them changes. */
     public String key() {
-        return engine() + "|" + voice() + "|" + speed() + "|" + pitch();
+        return key(voice());
+    }
+
+    public String key(String voice) {
+        return engine() + "|" + voice + "|" + speed() + "|" + pitch();
     }
 }

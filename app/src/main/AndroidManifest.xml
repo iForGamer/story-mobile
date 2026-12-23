@@ -63,6 +63,7 @@
         </activity>
         <activity android:name=".ui.BookActivity" android:parentActivityName=".ui.MainActivity" />
         <activity android:name=".ui.PreviewActivity" android:label="@string/preview" />
+        <activity android:name=".ui.FixesActivity" android:label="@string/fixes" />
         <activity android:name=".ui.ChapterActivity" android:label="@string/preview" />
         <activity
             android:name=".ui.VoiceActivity"

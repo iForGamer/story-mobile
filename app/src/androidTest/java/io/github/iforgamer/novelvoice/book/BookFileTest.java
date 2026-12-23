@@ -158,6 +158,30 @@ public class BookFileTest {
         assertEquals(paragraphs, all);
     }
 
+    private static String voices(String text) {
+        StringBuilder all = new StringBuilder();
+        for (Dialogue.Run run : Dialogue.split(text)) all.append(run.spoken ? "[" + run.text + "]" : run.text).append('|');
+        return all.toString();
+    }
+
+    @Test public void findsTheDialogue() {
+        assertEquals("[\"Go,\"]|he said.|[\"Now.\"]|", voices("\"Go,\" he said. \"Now.\""));
+        assertEquals("The so-called “genius” laughed.|", voices("The so-called “genius” laughed."));
+        assertEquals("[“This goes on.\n“And ends.”]|He left.|", voices("“This goes on.\n“And ends.”\nHe left."));
+        assertEquals("The box was 6\" wide.|", voices("The box was 6\" wide."));
+        assertEquals("[“Yes”]|", voices("“Yes”"));
+        assertEquals("[“Stop!” ...]|", voices("“Stop!” ..."));
+    }
+
+    @Test public void saysWordsAnotherWay() {
+        Fixes fixes = new Fixes();
+        fixes.words.put("Xu", "Shoo");
+        fixes.words.put("Xu Yicheng", "Shoo Ee-chung");
+        fixes.words.put("$5", "five $ and \\1");
+        assertEquals("Shoo Ee-chung's friend, SHOO? Shoo. Xuan has five $ and \\1",
+                fixes.say("Xu Yicheng's friend, SHOO? xu. Xuan has $5"));
+    }
+
     @Test public void theSearchQuestion() {
         String link = FindPrompt.write(" 【和白月光在一起后】 https://b23.tv/abc ");
         assertTrue(link.contains("和白月光在一起后") && link.contains("Open it if you can"));

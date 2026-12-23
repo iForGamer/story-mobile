@@ -33,8 +33,10 @@ import io.github.iforgamer.novelvoice.audio.VoiceSettings;
 import io.github.iforgamer.novelvoice.book.Chapter;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.State;
+import io.github.iforgamer.novelvoice.player.PlayerMemory;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
 import io.github.iforgamer.novelvoice.ui.ChapterActivity;
+import io.github.iforgamer.novelvoice.ui.FixesActivity;
 import io.github.iforgamer.novelvoice.ui.MainActivity;
 import io.github.iforgamer.novelvoice.ui.PlayerActivity;
 import io.github.iforgamer.novelvoice.ui.PreviewActivity;
@@ -54,6 +56,8 @@ public class AppTest {
         voice.setEngine(phone.getContext().getPackageName()); // the tone voice of the tests
         voice.setSpeed(100);
         voice.setPitch(100);
+        voice.setDialogue("");
+        new PlayerMemory(app).setDeletesHeard(false);
     }
 
     @After public void stop() throws Exception {
@@ -265,6 +269,59 @@ public class AppTest {
         Activity main = open(MainActivity.class, null);
         assertEquals(View.VISIBLE, main.findViewById(R.id.resume).getVisibility());
         picture("continue");
+    }
+
+    @Test public void wordFixesScreen() throws Exception {
+        String id = library.add("Fixes", chapters(2, 300, "Xu Yicheng waited.")).id;
+        Activity screen = phone.startActivitySync(new Intent(app, FixesActivity.class).putExtra("book", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        phone.runOnMainSync(() -> {
+            ((TextView) screen.findViewById(R.id.written)).setText("Xu Yicheng");
+            ((TextView) screen.findViewById(R.id.said)).setText(" Shoo  Ee-chung ");
+        });
+        SystemClock.sleep(2000); // the voice app starts
+        click(screen, R.id.listen);
+        click(screen, R.id.add);
+        assertEquals("Shoo Ee-chung waited.", library.fixes(id).say("Xu Yicheng waited."));
+        assertEquals(1, ((ListView) screen.findViewById(R.id.fixes)).getCount());
+        picture("fixes");
+    }
+
+    @Test public void twoVoicesAndDeletingWhatWasHeard() throws Exception {
+        List<Chapter> talk = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) { // two episodes: one long, then a short one
+            talk.add(new Chapter("Chapter " + i, new ArrayList<>(List.of("“Is it number " + i + "?” she asked.", "He nodded."))));
+        }
+        talk.add(1, chapters(1, 40000, "Hello.").get(0));
+        String id = library.add("Two voices", talk).id;
+        assertEquals(2, library.book(id).episodes.size());
+        voice.setVoice("tone-high");
+        voice.setDialogue("tone-low");
+        voice.setSpeed(200);
+        library.queue(id, List.of(1, 2));
+        MakerService.start(app);
+        waitFor("both", () -> library.waiting() == 0);
+        assertEquals(episode(id, 1).error, State.DONE, episode(id, 1).state);
+        assertEquals(episode(id, 2).error, State.DONE, episode(id, 2).state);
+        check(episode(id, 2).audio);
+
+        String address = episode(id, 1).audio;
+        new PlayerMemory(app).setDeletesHeard(true);
+        library.listened(id, 1, episode(id, 1).seconds - 4, false);
+        phone.startActivitySync(new Intent(app, PlayerActivity.class)
+                .putExtra(PlayerActivity.BOOK, id).putExtra(PlayerActivity.EPISODE, 1)
+                .putExtra(PlayerActivity.START, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("the next episode", () -> episode(id, 1).heard && episode(id, 1).audio.isEmpty());
+        SystemClock.sleep(1000);
+        try (Cursor cursor = app.getContentResolver().query(Uri.parse(address), null, null, null, null)) {
+            assertEquals(0, cursor.getCount());
+        }
+        waitFor("episode 2 to end", () -> episode(id, 2).heard);
+        assertFalse(episode(id, 2).audio.isEmpty()); // the last one stays
+        Activity book = open(BookActivity.class, id);
+        picture("heard");
+        click(book, R.id.all);
+        assertEquals("Make audio", text(book, R.id.make)); // nothing new
     }
 
     @Test public void theListOfNovels() throws Exception {

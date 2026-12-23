@@ -21,6 +21,7 @@ import java.util.function.IntConsumer;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.audio.Speaker;
 import io.github.iforgamer.novelvoice.audio.VoiceSettings;
+import io.github.iforgamer.novelvoice.book.Dialogue;
 
 /** Choose the voice app, the voice, the speed and the pitch, and hear a sample. */
 public class VoiceActivity extends Activity {
@@ -29,7 +30,7 @@ public class VoiceActivity extends Activity {
     private VoiceSettings settings;
     private TextToSpeech speech;
     private Set<Voice> all; // some voice apps return nothing
-    private Spinner engines, voices;
+    private Spinner engines, voices, dialogue;
     private TextView problem;
 
     /** Makes 95 into "0.95×". */
@@ -44,6 +45,7 @@ public class VoiceActivity extends Activity {
         settings = new VoiceSettings(this);
         engines = findViewById(R.id.engine);
         voices = findViewById(R.id.voice);
+        dialogue = findViewById(R.id.dialogue);
         problem = findViewById(R.id.problem);
         slider(R.id.speed, R.id.speed_label, R.string.speed, settings.speed(), settings::setSpeed);
         slider(R.id.pitch, R.id.pitch_label, R.string.pitch, settings.pitch(), settings::setPitch);
@@ -155,6 +157,9 @@ public class VoiceActivity extends Activity {
             }
         }
         fill(voices, names, ids, settings.voice(), settings::setVoice);
+        List<String> others = new ArrayList<>(names);
+        others.set(0, "The same voice");
+        fill(dialogue, others, ids, settings.dialogue(), settings::setDialogue);
     }
 
     private interface Choice {
@@ -166,8 +171,10 @@ public class VoiceActivity extends Activity {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setOnItemSelectedListener(null);
         spinner.setAdapter(adapter);
-        spinner.setSelection(Math.max(0, ids.indexOf(current)));
-        String[] last = {current};
+        int now = Math.max(0, ids.indexOf(current));
+        spinner.setSelection(now);
+        // While the list still loads, the chosen voice isn't in it. That must not reset it.
+        String[] last = {ids.get(now)};
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (ids.get(position).equals(last[0])) return; // Android also calls this for our own choice
@@ -184,7 +191,17 @@ public class VoiceActivity extends Activity {
         Set<Voice> all = this.all;
         new Thread(() -> {
             Speaker.apply(speech, settings, all);
-            speech.speak(getString(R.string.sample), TextToSpeech.QUEUE_FLUSH, null, "sample");
+            Voice other = Speaker.find(settings.dialogue(), all);
+            if (other == null) {
+                speech.speak(getString(R.string.sample), TextToSpeech.QUEUE_FLUSH, null, "sample");
+                return;
+            }
+            Voice story = speech.getVoice();
+            speech.stop();
+            for (Dialogue.Run run : Dialogue.split(getString(R.string.sample))) {
+                speech.setVoice(run.spoken || story == null ? other : story);
+                speech.speak(run.text, TextToSpeech.QUEUE_ADD, null, "sample");
+            }
         }, "sample").start();
     }
 }

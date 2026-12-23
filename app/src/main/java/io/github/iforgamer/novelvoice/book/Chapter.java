@@ -33,9 +33,11 @@ public final class Chapter {
     }
 
     /** The chapter without the parts you left out. */
-    Chapter spoken() {
+    Chapter spoken(Fixes fixes) {
         List<String> kept = new ArrayList<>();
-        for (int i = 0; i < paragraphs.size(); i++) if (!leftOut.contains(i)) kept.add(paragraphs.get(i));
+        for (int i = 0; i < paragraphs.size(); i++) {
+            if (!leftOut.contains(i) && fixes.ruleFor(paragraphs.get(i)) == null) kept.add(paragraphs.get(i));
+        }
         return new Chapter(leftOut.contains(TITLE) ? "" : title, kept);
     }
 }

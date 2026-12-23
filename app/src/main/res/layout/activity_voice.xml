@@ -15,6 +15,9 @@
         <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@+id/voice" android:text="@string/voice" />
         <Spinner android:id="@id/voice" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginBottom="20dp" />
 
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@+id/dialogue" android:text="@string/dialogue_voice" />
+        <Spinner android:id="@id/dialogue" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginBottom="20dp" />
+
         <TextView style="@style/Label" android:id="@+id/speed_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@+id/speed" />
         <SeekBar android:id="@id/speed" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginBottom="12dp" android:progressTint="@color/accent" android:thumbTint="@color/accent" />
 

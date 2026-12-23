@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="20dp" android:labelFor="@+id/written" android:text="@string/written" />
+    <EditText android:id="@id/written" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="20dp" android:layout_marginTop="6dp" android:layout_marginBottom="14dp" android:background="@drawable/field" android:hint="@string/written_hint" android:inputType="textNoSuggestions" android:maxLines="1" android:padding="14dp" android:textColor="@color/ink" android:textColorHint="@color/soft" android:textSize="16sp" />
+    <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="20dp" android:labelFor="@+id/said" android:text="@string/said" />
+    <EditText android:id="@id/said" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="20dp" android:layout_marginTop="6dp" android:layout_marginBottom="14dp" android:background="@drawable/field" android:hint="@string/said_hint" android:inputType="textNoSuggestions" android:maxLines="1" android:padding="14dp" android:textColor="@color/ink" android:textColorHint="@color/soft" android:textSize="16sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="20dp" android:layout_marginBottom="16dp">
+        <Button android:id="@+id/listen" style="@style/Second" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:text="@string/listen" />
+        <Button android:id="@+id/add" style="@style/Main" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/add" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:lineSpacingMultiplier="1.15" android:paddingHorizontal="20dp" android:text="@string/fixes_empty" android:textColor="@color/soft" android:textSize="15sp" />
+    <ListView android:id="@+id/fixes" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@color/rule" android:dividerHeight="1px" />
+</LinearLayout>

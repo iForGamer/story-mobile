@@ -1,6 +1,8 @@
 package io.github.iforgamer.novelvoice.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -20,6 +22,7 @@ import java.util.List;
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.Fixes;
 import io.github.iforgamer.novelvoice.book.Library;
 
 /** The text of one chapter as the voice will read it. A tap leaves a paragraph out. */
@@ -31,6 +34,7 @@ public class ChapterActivity extends Activity {
     private int episode, index;
     private List<Chapter> chapters = new ArrayList<>(); // of this episode
     private Chapter chapter = new Chapter("", new ArrayList<>());
+    private Fixes fixes = new Fixes();
     private ListView text;
 
     @Override
@@ -44,8 +48,21 @@ public class ChapterActivity extends Activity {
         text.setAdapter(adapter);
         text.setOnItemClickListener((parent, view, i, itemId) -> {
             int place = i - 1; // the title is the first row
+            if (place >= 0 && fixes.ruleFor(chapter.paragraphs.get(place)) != null) {
+                askPutBack(chapter.paragraphs.get(place));
+                return;
+            }
             if (!chapter.leftOut.remove(place)) chapter.leftOut.add(place);
             save();
+        });
+        text.setOnItemLongClickListener((parent, view, i, itemId) -> {
+            String[] choices = i == 0 ? new String[]{getString(R.string.fixes)}
+                    : new String[]{getString(R.string.fixes), getString(R.string.leave_out_everywhere)};
+            new AlertDialog.Builder(this).setItems(choices, (dialog, which) -> {
+                if (which == 0) startActivity(new Intent(this, FixesActivity.class).putExtra(FixesActivity.BOOK, id));
+                else leaveOutEverywhere(chapter.paragraphs.get(i - 1));
+            }).show();
+            return true;
         });
         findViewById(R.id.skip).setOnClickListener(v -> {
             chapter.skip = !chapter.skip;
@@ -54,6 +71,37 @@ public class ChapterActivity extends Activity {
         findViewById(R.id.previous).setOnClickListener(v -> move(-1));
         findViewById(R.id.next).setOnClickListener(v -> move(1));
         if (!open(getIntent().getIntExtra(EPISODE, 1), getIntent().getIntExtra(INDEX, 0))) finish();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        fixes = library.fixes(id); // they can change on their own screen
+        adapter.notifyDataSetChanged();
+    }
+
+    private void leaveOutEverywhere(String line) {
+        if (fixes.ruleFor(line) == null) fixes.lines.add(line);
+        saveFixes();
+        Toast.makeText(this, "Left out of every chapter", Toast.LENGTH_SHORT).show();
+    }
+
+    private void askPutBack(String line) {
+        new AlertDialog.Builder(this).setMessage("This line is left out of every chapter.")
+                .setPositiveButton("Put it back", (dialog, which) -> {
+                    fixes.lines.remove(fixes.ruleFor(line));
+                    saveFixes();
+                })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void saveFixes() {
+        try {
+            library.saveFixes(id, fixes);
+        } catch (IOException e) {
+            Toast.makeText(this, "Your choice couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
+        }
+        adapter.notifyDataSetChanged();
     }
 
     /** Opens a chapter. An index of -1 is the last chapter of the episode. */
@@ -118,7 +166,8 @@ public class ChapterActivity extends Activity {
             String title = chapter.title.isEmpty() ? "(no title)" : chapter.title;
             view.setText(i == 0 ? title : chapter.paragraphs.get(i - 1));
             view.setTypeface(null, i == 0 ? Typeface.BOLD : Typeface.NORMAL);
-            boolean out = chapter.skip || chapter.leftOut.contains(i - 1);
+            boolean out = chapter.skip || chapter.leftOut.contains(i - 1)
+                    || i > 0 && fixes.ruleFor(chapter.paragraphs.get(i - 1)) != null;
             view.setTextColor(getColor(out ? R.color.soft : R.color.ink));
             int flags = view.getPaintFlags();
             view.setPaintFlags(out ? flags | Paint.STRIKE_THRU_TEXT_FLAG : flags & ~Paint.STRIKE_THRU_TEXT_FLAG);

@@ -39,9 +39,22 @@
     <string name="forward_30">Forward 30 seconds</string>
     <string name="preview">Preview</string>
     <string name="preview_note">Only chapters with a check mark are read aloud. Tap a chapter to see its text.</string>
-    <string name="chapter_note">Tap a paragraph to leave it out, and again to put it back.</string>
+    <string name="chapter_note">Tap a paragraph to leave it out, and again to put it back. Hold it for more.</string>
     <string name="leave_out">Leave out chapter</string>
     <string name="put_back">Put chapter back</string>
     <string name="previous">Previous</string>
     <string name="next">Next</string>
+    <string name="fixes">Word fixes</string>
+    <string name="written">Word in the book</string>
+    <string name="written_hint">Xu Yicheng</string>
+    <string name="said">What the voice should say</string>
+    <string name="said_hint">Shoo Ee-chung</string>
+    <string name="listen">Listen</string>
+    <string name="add">Save</string>
+    <string name="fixes_empty">Write a name the way it sounds, or replace a word that is always wrong. The text on the screen stays the same. It works in this novel, in episodes made from now on.</string>
+    <string name="leave_out_everywhere">Leave this line out of every chapter</string>
+    <string name="delete_heard">Delete heard audio</string>
+    <string name="delete_audio">Delete audio</string>
+    <string name="always_delete">Always delete after hearing</string>
+    <string name="dialogue_voice">Voice for dialogue</string>
 </resources>

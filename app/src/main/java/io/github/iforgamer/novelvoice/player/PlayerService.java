@@ -28,6 +28,7 @@ import java.io.IOException;
 
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.R;
+import io.github.iforgamer.novelvoice.SaveFolder;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.ui.PlayerActivity;
 
@@ -282,6 +283,16 @@ public class PlayerService extends Service {
         if (memory.lastBook() != null) load(memory.lastBook(), memory.lastEpisode(), false);
     }
 
+    /** Only after the next episode is open, so there is always something to play. */
+    private void deleteAudio(String id, int number) {
+        try {
+            String address = library.forgetAudio(id, number);
+            if (!address.isEmpty()) new SaveFolder(this).delete(Uri.parse(address));
+        } catch (IOException e) {
+            Log.w(TAG, "Could not delete the audio", e);
+        }
+    }
+
     // --- sleep timer -------------------------------------------------------------------
 
     public void sleepIn(int minutes) {
@@ -323,6 +334,7 @@ public class PlayerService extends Service {
             book = null;
             episode = null;
             load(id, next.number, !stopHere);
+            if (memory.deletesHeard()) deleteAudio(id, number);
             if (!stopHere) return;
         } else {
             book = null;

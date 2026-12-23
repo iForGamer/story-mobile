@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
@@ -21,14 +22,17 @@ import android.widget.Toast;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.TreeSet;
 
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.MakerService;
 import io.github.iforgamer.novelvoice.R;
+import io.github.iforgamer.novelvoice.SaveFolder;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.Episode;
 import io.github.iforgamer.novelvoice.book.Library.State;
+import io.github.iforgamer.novelvoice.player.PlayerMemory;
 
 /** One novel: choose episodes and make them. */
 public class BookActivity extends Activity {
@@ -123,7 +127,7 @@ public class BookActivity extends Activity {
     private void choose(int most) {
         chosen.clear();
         for (Episode e : book.episodes) {
-            if (chosen.size() < most && (e.state == State.NEW || e.state == State.FAILED)) chosen.add(e.number);
+            if (chosen.size() < most && !e.heard && (e.state == State.NEW || e.state == State.FAILED)) chosen.add(e.number);
         }
         show();
     }
@@ -159,13 +163,64 @@ public class BookActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(R.string.delete);
+        menu.add(0, R.string.fixes, 0, R.string.fixes);
+        menu.add(0, R.string.delete_heard, 1, R.string.delete_heard);
+        menu.add(0, R.string.always_delete, 2, R.string.always_delete).setCheckable(true);
+        menu.add(0, R.string.delete, 3, R.string.delete);
         return true;
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        menu.findItem(R.string.always_delete).setChecked(new PlayerMemory(this).deletesHeard());
+        return true;
+    }
+
+    private void deleteHeard() {
+        List<Integer> heard = new ArrayList<>();
+        int seconds = 0;
+        for (Episode e : book.episodes) {
+            if (e.state != State.DONE || !e.heard) continue;
+            heard.add(e.number);
+            seconds += e.seconds;
+        }
+        if (heard.isEmpty()) {
+            Toast.makeText(this, "You haven't heard any episode to the end yet", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setMessage("Delete the audio of " + MainActivity.count(heard.size(), "episode") + " you heard ("
+                        + minutes(seconds) + ")? The text stays, so you can make them again.")
+                .setPositiveButton(R.string.delete_audio, (dialog, which) -> {
+                    for (int number : heard) {
+                        try {
+                            String address = library.forgetAudio(book.id, number);
+                            if (!address.isEmpty()) new SaveFolder(this).delete(Uri.parse(address));
+                        } catch (IOException e) {
+                            Toast.makeText(this, "The list couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
+                            break;
+                        }
+                    }
+                    show();
+                })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) return super.onOptionsItemSelected(item);
+        if (item.getItemId() == R.string.fixes) {
+            startActivity(new Intent(this, FixesActivity.class).putExtra(FixesActivity.BOOK, book.id));
+            return true;
+        }
+        if (item.getItemId() == R.string.delete_heard) {
+            deleteHeard();
+            return true;
+        }
+        if (item.getItemId() == R.string.always_delete) {
+            new PlayerMemory(this).setDeletesHeard(!item.isChecked());
+            return true;
+        }
+        if (item.getItemId() != R.string.delete) return super.onOptionsItemSelected(item);
         new AlertDialog.Builder(this).setMessage(R.string.delete_question)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
                     library.delete(book.id);
@@ -189,7 +244,7 @@ public class BookActivity extends Activity {
                 if (e.position > 5) return minutes(e.seconds - e.position) + " left";
                 return minutes(e.seconds) + (e.heard ? ", heard" : ", tap to play");
             case FAILED: return e.error;
-            default: return "Not made yet";
+            default: return e.heard ? "Heard, audio deleted" : "Not made yet";
         }
     }
 

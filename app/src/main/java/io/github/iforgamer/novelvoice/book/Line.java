@@ -20,10 +20,21 @@ public final class Line {
      * guess from the length of the text, which is never far off in 45 seconds.
      */
     public static void addPiece(List<Line> lines, String piece, boolean title, double start, double seconds) {
+        addPiece(lines, piece, title, start, seconds, false);
+    }
+
+    /** `continues`: it starts in the middle of the last paragraph, with another voice. */
+    public static void addPiece(List<Line> lines, String piece, boolean title, double start, double seconds,
+            boolean continues) {
         double each = seconds / Math.max(1, piece.length());
         int at = 0;
         for (String text : piece.split("\n")) {
-            lines.add(new Line(start + at * each, text, title));
+            if (continues && at == 0 && !lines.isEmpty()) {
+                Line last = lines.remove(lines.size() - 1);
+                lines.add(new Line(last.start, last.text + " " + text, last.title));
+            } else {
+                lines.add(new Line(start + at * each, text, title));
+            }
             at += text.length() + 1;
         }
     }

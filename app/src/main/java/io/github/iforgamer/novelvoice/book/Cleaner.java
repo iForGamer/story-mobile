@@ -71,7 +71,7 @@ final class Cleaner {
     }
 
     /** The same note can have another number or code in each chapter. */
-    private static String shape(String text) {
+    static String shape(String text) {
         return HAS_DIGIT.matcher(text.toLowerCase(Locale.ROOT)).replaceAll("0");
     }
 

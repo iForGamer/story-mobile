@@ -32,9 +32,9 @@ public class EpisodeMakerTest {
         boolean finished;
 
         TestMaker(String voice) {
-            super((text, file) -> {
+            super((text, file, dialogue) -> {
                 if (problems-- > 0) throw new IOException("no internet");
-                recorded.add(text);
+                recorded.add((dialogue ? "D: " : "") + text);
                 Samples.wav(file, 24000, 0.5, text.length() / 20.0);
             }, voice, 100, new File(folder.getRoot(), "pieces"));
         }
@@ -92,10 +92,22 @@ public class EpisodeMakerTest {
     }
 
     @Test public void silenceIsAProblem() {
-        EpisodeMaker maker = new EpisodeMaker((text, file) -> Samples.wav(file, 24000, 1, 0), "x", 100, folder.getRoot()) {
+        EpisodeMaker maker = new EpisodeMaker((text, file, dialogue) -> Samples.wav(file, 24000, 1, 0), "x", 100, folder.getRoot()) {
             @Override void pause() {}
         };
         assertTrue(assertThrows(IOException.class, () -> maker.make(chapters, folder.newFile(), p -> {}))
                 .getMessage().contains("no sound"));
+    }
+
+    @Test public void aSecondVoiceSaysTheDialogue() throws Exception {
+        List<Chapter> talk = List.of(new Chapter("Rain", List.of("“Go,” Xu said. “Now!”", "“Why?”", "He left.")));
+        TestMaker maker = new TestMaker("andrew");
+        maker.dialogue("ava").say(text -> text.replace("Xu", "Shoo"));
+        List<Line> lines = maker.make(talk, folder.newFile(), percent -> {}).lines;
+        assertEquals(List.of("Rain.", "D: “Go,”", "Shoo said.", "D: “Now!”\n“Why?”", "He left."), recorded);
+        List<String> shown = new ArrayList<>();
+        for (Line line : lines) shown.add(line.text);
+        assertEquals(List.of("Rain.", "“Go,” Xu said. “Now!”", "“Why?”", "He left."), shown);
+        for (int i = 1; i < lines.size(); i++) assertTrue(lines.get(i).start > lines.get(i - 1).start);
     }
 }

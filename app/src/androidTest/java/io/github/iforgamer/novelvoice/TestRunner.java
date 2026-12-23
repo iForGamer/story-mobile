@@ -7,6 +7,7 @@ import android.util.Log;
 
 import org.junit.runner.Description;
 import org.junit.runner.JUnitCore;
+import org.junit.runner.Request;
 import org.junit.runner.Result;
 import org.junit.runner.notification.Failure;
 import org.junit.runner.notification.RunListener;
@@ -27,11 +28,13 @@ public class TestRunner extends Instrumentation {
     static TestRunner self;
     private String only;
     private boolean prepare;
+    boolean sleep;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         self = this;
         only = arguments.getString("only", "");
+        sleep = arguments.containsKey("sleep");
         prepare = arguments.containsKey("prepare");
         start();
     }
@@ -56,8 +59,8 @@ public class TestRunner extends Instrumentation {
         int run = 0, problems = 0;
         for (Class<?> test : new Class<?>[]{BookFileTest.class, LibraryTest.class, EpisodeMakerTest.class,
                 AppTest.class}) {
-            if (!test.getSimpleName().contains(only)) continue;
-            Result result = junit.run(test);
+            if (!test.getSimpleName().contains(only) || sleep && test != AppTest.class) continue;
+            Result result = sleep ? junit.run(Request.method(test, "worksWhileThePhoneSleeps")) : junit.run(test);
             run += result.getRunCount();
             problems += result.getFailureCount();
             text.append(test.getSimpleName()).append(": ").append(result.getRunCount()).append(" tests, ")

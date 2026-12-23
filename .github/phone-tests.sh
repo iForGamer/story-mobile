@@ -6,10 +6,14 @@ mkdir -p phone
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant $APP android.permission.POST_NOTIFICATIONS
-adb shell am instrument -w $APP.test/$APP.TestRunner | tee phone/result.txt
+adb shell locksettings set-disabled true || true
+timeout 900 adb shell am instrument -w $APP.test/$APP.TestRunner | tee phone/result.txt || true
+echo "--- With the phone asleep"
+timeout 400 adb shell am instrument -w -e sleep 1 $APP.test/$APP.TestRunner | tee phone/sleep.txt || true
+adb shell input keyevent KEYCODE_WAKEUP
 adb pull /sdcard/Android/data/$APP/files/. phone/ || true
 adb logcat -d > phone/log.txt
-if ! grep -q "ALL PASSED" phone/result.txt; then
+if ! grep -q "ALL PASSED" phone/result.txt || ! grep -q "ALL PASSED" phone/sleep.txt; then
   echo "--- What the phone wrote"
   grep -E "NovelVoiceTest|MakerService|PlayerService|AndroidRuntime|TextToSpeech" phone/log.txt | tail -150
   exit 1
@@ -19,8 +23,8 @@ echo "--- Ending the app in the middle of its work"
 state() { adb shell "cat /data/data/$APP/files/books/*/book.json" | tr ',{' '\n\n' | grep -E '"(state|percent)"' | tr -d '\n'; }
 adb root; sleep 5; adb wait-for-device
 adb shell dumpsys deviceidle whitelist +$APP
-adb shell am instrument -w -e prepare 1 $APP.test/$APP.TestRunner
-adb shell am start -W -n $APP/.ui.MainActivity
+timeout 60 adb shell am instrument -w -e prepare 1 $APP.test/$APP.TestRunner
+timeout 60 adb shell am start -n $APP/.ui.MainActivity
 sleep 12
 adb shell input keyevent KEYCODE_HOME; adb shell input keyevent KEYCODE_SLEEP
 OLD=$(adb shell pidof $APP); echo "Process $OLD: $(state)"

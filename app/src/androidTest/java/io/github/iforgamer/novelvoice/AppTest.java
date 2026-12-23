@@ -293,7 +293,9 @@ public class AppTest {
         }
     }
 
+    /** Only with "sleep", because the phone can stay locked after it. */
     @Test public void worksWhileThePhoneSleeps() throws Exception {
+        org.junit.Assume.assumeTrue(TestRunner.self.sleep);
         String app = this.app.getPackageName();
         shell("dumpsys deviceidle whitelist -" + app);
         Activity screen = open(BackgroundActivity.class, null);
@@ -318,7 +320,6 @@ public class AppTest {
             shell("dumpsys deviceidle unforce");
             shell("dumpsys battery reset");
             shell("input keyevent KEYCODE_WAKEUP");
-            shell("wm dismiss-keyguard");
         }
         check(episode(id, 1).audio);
     }

@@ -17,6 +17,11 @@ voice one sentence at a time. A finished file has no such pauses.
 5. The files are in **Music / Novel Voice**, or in the folder you chose with **Folder**.
    Each novel has its own folder there.
 
+Tap a finished episode to play it. The text follows the voice, a tap on a paragraph jumps
+there, and it remembers where you stopped. It has a speed setting and a sleep timer, and it
+works with the screen off, with headphone buttons and in the car. The files also play in any
+other player.
+
 **Find a novel** writes a question for an AI app that can search the web, from a link, a
 title or a description. In a video app you can also press Share and choose it.
 
@@ -50,6 +55,8 @@ files stay.
 | `SaveFolder` | Saves files in Music, or in the folder you chose |
 | `book/FindPrompt` | Writes the question for finding a novel |
 | `MakerService` | Works through the queue in the background, with a notification |
+| `player/PlayerService` | Plays episodes in the background, with buttons on the lock screen |
+| `book/Line` | A paragraph and the second when it is read |
 | `ui/` | The screens |
 
 **Why no voice inside the app?** Android gives every voice app the same interface

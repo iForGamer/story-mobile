@@ -8,4 +8,5 @@
     <color name="accent">#8DB4DE</color>
     <color name="on_accent">#121A24</color>
     <color name="problem">#F08A8A</color>
+    <color name="marked">#2B3E52</color>
 </resources>

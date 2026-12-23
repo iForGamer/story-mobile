@@ -12,6 +12,7 @@ import io.github.iforgamer.novelvoice.book.Library;
 public class App extends Application {
     static final String WORK_CHANNEL = "work";
     static final String DONE_CHANNEL = "done";
+    public static final String PLAYER_CHANNEL = "player";
 
     private Library library;
 
@@ -24,6 +25,8 @@ public class App extends Application {
                 WORK_CHANNEL, "Making audio", NotificationManager.IMPORTANCE_LOW));
         manager.createNotificationChannel(new NotificationChannel(
                 DONE_CHANNEL, "Finished", NotificationManager.IMPORTANCE_DEFAULT));
+        manager.createNotificationChannel(new NotificationChannel(
+                PLAYER_CHANNEL, "Player", NotificationManager.IMPORTANCE_LOW));
     }
 
     public Library library() {

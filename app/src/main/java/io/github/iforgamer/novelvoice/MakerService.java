@@ -140,8 +140,9 @@ public class MakerService extends Service {
         VoiceSettings settings = new VoiceSettings(this);
         File output = File.createTempFile("episode", ".m4a", getCacheDir());
         try (Speaker speaker = new Speaker(this, settings)) {
-            int seconds = new EpisodeMaker(speaker::save, settings.key(), settings.speed(),
+            EpisodeMaker.Made made = new EpisodeMaker(speaker::save, settings.key(), settings.speed(),
                     new File(getCacheDir(), "pieces")).make(library.text(id, number), output, progress);
+            library.saveLines(id, number, made.lines);
             SaveFolder folder = new SaveFolder(this);
             // The new file has the same name, so the old one must go first.
             if (!job.episode.audio.isEmpty()) {
@@ -154,7 +155,9 @@ public class MakerService extends Service {
                 change(id, number, e -> {
                     e.state = Library.State.DONE;
                     e.percent = 100;
-                    e.seconds = seconds;
+                    e.seconds = made.seconds;
+                    e.position = 0;
+                    e.heard = false;
                     e.audio = audio.toString();
                 });
             } catch (InterruptedException e) { // stopped or deleted in the last moment

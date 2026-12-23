@@ -32,6 +32,7 @@ import io.github.iforgamer.novelvoice.audio.VoiceSettings;
 import io.github.iforgamer.novelvoice.book.BookException;
 import io.github.iforgamer.novelvoice.book.BookFile;
 import io.github.iforgamer.novelvoice.book.Library;
+import io.github.iforgamer.novelvoice.player.PlayerMemory;
 
 /** The list of novels. New ones come from a file. */
 public class MainActivity extends Activity {
@@ -92,9 +93,26 @@ public class MainActivity extends Activity {
         books = library.books();
         adapter.notifyDataSetChanged();
         findViewById(R.id.empty).setVisibility(books.isEmpty() ? View.VISIBLE : View.GONE);
+        showResume();
         VoiceSettings voice = new VoiceSettings(this);
         ((Button) findViewById(R.id.voice)).setText("Voice: " + VoiceActivity.times(voice.speed()));
         ((Button) findViewById(R.id.folder)).setText("Folder: " + new SaveFolder(this).name());
+    }
+
+    /** The button that goes back to where you stopped. */
+    private void showResume() {
+        PlayerMemory memory = new PlayerMemory(this);
+        Button resume = findViewById(R.id.resume);
+        resume.setVisibility(View.GONE);
+        for (Library.Book book : books) {
+            Library.Episode episode = book.id.equals(memory.lastBook()) ? book.episode(memory.lastEpisode()) : null;
+            if (episode == null || episode.audio.isEmpty()) continue;
+            resume.setText("Continue: episode " + episode.number + " of " + book.title);
+            resume.setOnClickListener(v -> startActivity(new Intent(this, PlayerActivity.class)
+                    .putExtra(PlayerActivity.BOOK, book.id).putExtra(PlayerActivity.EPISODE, episode.number)
+                    .putExtra(PlayerActivity.START, true)));
+            resume.setVisibility(View.VISIBLE);
+        }
     }
 
     private void openBook(String id) {

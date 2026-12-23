@@ -9,4 +9,5 @@
     <color name="on_accent">#FFFFFF</color>
     <color name="problem">#A4262C</color>
     <color name="icon_background">#27496D</color>
+    <color name="marked">#DCE6F0</color>
 </resources>

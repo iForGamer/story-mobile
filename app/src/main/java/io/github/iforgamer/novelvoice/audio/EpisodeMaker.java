@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.Line;
 import io.github.iforgamer.novelvoice.book.TextSplitter;
 
 /**
@@ -59,8 +60,18 @@ public class EpisodeMaker {
         }
     }
 
-    /** Returns the length in seconds. */
-    public int make(List<Chapter> chapters, File output, Progress progress)
+    /** What was made: its length, and when each paragraph starts. */
+    public static final class Made {
+        public final int seconds;
+        public final List<Line> lines;
+
+        Made(int seconds, List<Line> lines) {
+            this.seconds = seconds;
+            this.lines = lines;
+        }
+    }
+
+    public Made make(List<Chapter> chapters, File output, Progress progress)
             throws IOException, InterruptedException {
         List<Piece> pieces = new ArrayList<>();
         for (Chapter chapter : chapters) {
@@ -147,10 +158,12 @@ public class EpisodeMaker {
         };
     }
 
-    private int join(List<Piece> pieces, File output, Progress progress)
+    private Made join(List<Piece> pieces, File output, Progress progress)
             throws IOException, InterruptedException {
         Output out = null;
         int rate = 0, channels = 0;
+        long samples = 0;
+        List<Line> lines = new ArrayList<>();
         try {
             for (int i = 0; i < pieces.size(); i++) {
                 progress.at(95 + i * 5 / pieces.size());
@@ -163,15 +176,20 @@ public class EpisodeMaker {
                     if (wav.rate != rate || wav.channels != channels) {
                         throw new IOException("The voice changed in the middle. Make this episode again.");
                     }
-                    out.write(Wav.silence(rate, channels,
-                            pieces.get(i).startsChapter ? CHAPTER_GAP_MS : GAP_MS));
+                    short[] gap = Wav.silence(rate, channels,
+                            pieces.get(i).startsChapter ? CHAPTER_GAP_MS : GAP_MS);
+                    out.write(gap);
+                    samples += gap.length;
                 }
+                Line.addPiece(lines, pieces.get(i).text, pieces.get(i).startsChapter,
+                        samples / (double) channels / rate, wav.seconds());
                 out.write(wav.samples);
+                samples += wav.samples.length;
             }
             out.finish();
             int seconds = out.seconds();
             for (Piece p : pieces) p.file.delete();
-            return seconds;
+            return new Made(seconds, lines);
         } catch (IllegalStateException | IllegalArgumentException e) { // from Android's encoder
             throw new IOException("The audio file couldn't be written", e);
         } finally {

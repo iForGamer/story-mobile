@@ -21,6 +21,7 @@ import java.util.List;
  *
  *   books/ID/book.json   the title, and the state of every episode
  *   books/ID/7.json      the text of episode 7
+ *   books/ID/7.times.json  when the voice reads each paragraph of it
  *
  * The screens and the background work use the same object, so every method is
  * synchronized. Each one reads the file and writes it again. That is fast
@@ -36,6 +37,8 @@ public final class Library {
         public int seconds;
         public String error = "";
         public String audio = ""; // the address of the finished file
+        public int position; // where you stopped, in seconds
+        public boolean heard;
 
         Episode(int number, int first, int last) {
             this.number = number;
@@ -174,6 +177,49 @@ public final class Library {
         }
     }
 
+    /** The text to read along. Older episodes have no saved times, so those are guessed. */
+    public synchronized List<Line> lines(String id, Episode episode) {
+        try {
+            File file = new File(folder, id + "/" + episode.number + ".times.json");
+            if (!file.isFile()) return Line.guess(text(id, episode.number), episode.seconds);
+            JSONArray json = new JSONArray(read(file));
+            List<Line> lines = new ArrayList<>();
+            for (int i = 0; i < json.length(); i++) {
+                JSONObject item = json.getJSONObject(i);
+                lines.add(new Line(item.getDouble("start"), item.getString("text"), item.optBoolean("title")));
+            }
+            return lines;
+        } catch (JSONException | IOException e) {
+            return new ArrayList<>(); // it can still be played
+        }
+    }
+
+    public synchronized void saveLines(String id, int number, List<Line> lines) throws IOException {
+        try {
+            JSONArray json = new JSONArray();
+            for (Line line : lines) {
+                json.put(new JSONObject().put("start", line.start).put("text", line.text).put("title", line.title));
+            }
+            write(new File(folder, id + "/" + number + ".times.json"), json.toString());
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** Remembers where you stopped. An episode stays "heard" when you play it again. */
+    public synchronized void listened(String id, int number, int position, boolean toTheEnd) {
+        Book book = load(id);
+        Episode episode = book == null ? null : book.episode(number);
+        if (episode == null) return;
+        episode.position = position;
+        episode.heard |= toTheEnd;
+        try {
+            save(book);
+        } catch (IOException e) {
+            // The phone is full. Losing a few seconds is better than stopping the story.
+        }
+    }
+
     // --- the queue ---------------------------------------------------------------
 
     /** Puts episodes in the queue. Those already waiting stay where they are. */
@@ -274,6 +320,8 @@ public final class Library {
                 e.seconds = item.optInt("seconds");
                 e.error = item.optString("error");
                 e.audio = item.optString("audio");
+                e.position = item.optInt("position");
+                e.heard = item.optBoolean("heard");
                 book.episodes.add(e);
             }
             return book;
@@ -288,7 +336,8 @@ public final class Library {
             for (Episode e : book.episodes) {
                 episodes.put(new JSONObject().put("number", e.number).put("first", e.first)
                         .put("last", e.last).put("state", e.state.name()).put("percent", e.percent)
-                        .put("seconds", e.seconds).put("error", e.error).put("audio", e.audio));
+                        .put("seconds", e.seconds).put("error", e.error).put("audio", e.audio)
+                        .put("position", e.position).put("heard", e.heard));
             }
             write(new File(folder, book.id + "/book.json"), new JSONObject().put("title", book.title)
                     .put("lastTitle", book.lastTitle).put("episodes", episodes).toString());

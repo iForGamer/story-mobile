@@ -3,10 +3,8 @@ package io.github.iforgamer.novelvoice.ui;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
@@ -138,12 +136,8 @@ public class BookActivity extends Activity {
             toggle(e);
             return;
         }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(e.audio), "audio/mp4")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        } catch (ActivityNotFoundException | SecurityException problem) {
-            Toast.makeText(this, "No player could open it. Look in the folder where it was saved.", Toast.LENGTH_LONG).show();
-        }
+        startActivity(new Intent(this, PlayerActivity.class).putExtra(PlayerActivity.BOOK, book.id)
+                .putExtra(PlayerActivity.EPISODE, e.number).putExtra(PlayerActivity.START, true));
     }
 
     private void make() {
@@ -181,11 +175,17 @@ public class BookActivity extends Activity {
 
     // --- the rows ------------------------------------------------------------------
 
+    private static String minutes(int seconds) {
+        return Math.max(1, Math.round(seconds / 60f)) + " min";
+    }
+
     private static String state(Episode e) {
         switch (e.state) {
             case WAITING: return "Waiting";
             case WORKING: return e.percent < 95 ? "Recording, " + e.percent + "%" : "Joining";
-            case DONE: return Math.max(1, Math.round(e.seconds / 60f)) + " min, tap to play";
+            case DONE:
+                if (e.position > 5) return minutes(e.seconds - e.position) + " left";
+                return minutes(e.seconds) + (e.heard ? ", heard" : ", tap to play");
             case FAILED: return e.error;
             default: return "Not made yet";
         }

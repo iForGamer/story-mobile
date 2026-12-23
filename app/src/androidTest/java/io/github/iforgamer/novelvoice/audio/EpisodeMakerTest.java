@@ -15,6 +15,7 @@ import java.util.List;
 
 import io.github.iforgamer.novelvoice.Samples;
 import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.Line;
 
 public class EpisodeMakerTest {
     @Rule public TemporaryFolder folder = new TemporaryFolder();
@@ -53,8 +54,15 @@ public class EpisodeMakerTest {
 
     @Test public void joinsPiecesWithTheSameGaps() throws Exception {
         TestMaker maker = new TestMaker("andrew");
-        maker.make(chapters, folder.newFile(), percent -> {});
+        List<Line> lines = maker.make(chapters, folder.newFile(), percent -> {}).lines;
         assertTrue(maker.finished);
+        assertEquals("Chapter 1.", lines.get(0).text);
+        assertTrue(lines.get(0).title && !lines.get(1).title);
+        assertEquals(0, lines.get(0).start, 0);
+        assertEquals(10 / 20.0 + 0.06 + 0.38, lines.get(1).start, 0.02); // after the title and the gap
+        Line last = lines.get(lines.size() - 1);
+        assertEquals("Three.", last.text);
+        assertEquals(maker.samples / 24000.0 - 6 / 20.0 - 0.06, last.start, 0.05);
         assertEquals("Chapter 1.", recorded.get(0));
         double sound = 0;
         for (String text : recorded) sound += text.length() / 20.0 + 0.06; // and a small margin

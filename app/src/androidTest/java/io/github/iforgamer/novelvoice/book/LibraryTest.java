@@ -67,4 +67,35 @@ public class LibraryTest {
         library.delete(id);
         assertTrue(library.books().isEmpty());
     }
+
+    @Test public void theTextFollowsTheVoice() throws Exception {
+        List<Line> lines = new ArrayList<>();
+        Line.addPiece(lines, "Chapter 1.", true, 0, 1);
+        Line.addPiece(lines, "aaaa\nbbbbb", false, 2, 10);
+        assertEquals(3, lines.size());
+        assertEquals(7, lines.get(2).start, 0.01);
+        assertEquals(0, Line.at(lines, 0));
+        assertEquals(0, Line.at(lines, 1.5));
+        assertEquals(1, Line.at(lines, 6));
+        assertEquals(2, Line.at(lines, 99));
+
+        Book book = library.add("One", chapters(4, 8000));
+        Library.Episode episode = book.episode(1);
+        episode.seconds = 1800;
+        List<Line> guessed = library.lines(book.id, episode); // made by an older version
+        assertEquals("Chapter 1.", guessed.get(0).text);
+        assertEquals(450, guessed.stream().filter(l -> l.text.equals("Chapter 2.")).findFirst().get().start, 5);
+        library.saveLines(book.id, 1, lines);
+        assertEquals("bbbbb", library.lines(book.id, episode).get(2).text);
+    }
+
+    @Test public void remembersWhereYouStopped() throws Exception {
+        String id = library.add("One", chapters(4, 8000)).id;
+        library.listened(id, 1, 754, false);
+        assertEquals(754, library.book(id).episode(1).position);
+        library.listened(id, 1, 0, true);
+        library.listened(id, 1, 20, false);
+        assertTrue(library.book(id).episode(1).heard);
+        library.listened("gone", 1, 5, false); // deleted while it played
+    }
 }

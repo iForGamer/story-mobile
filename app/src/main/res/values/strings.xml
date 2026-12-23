@@ -31,4 +31,10 @@
     <string name="copied">Copied</string>
     <string name="send_prompt">Send to an app</string>
     <string name="find_note">This writes a question for an AI app that can search the web, such as Gemini. The more of the title or the story it has, the better. In YouTube, Bilibili or TikTok you can also press Share and choose Novel Voice.</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="sleep">Sleep timer</string>
+    <string name="position">Position</string>
+    <string name="back_15">Back 15 seconds</string>
+    <string name="forward_30">Forward 30 seconds</string>
 </resources>

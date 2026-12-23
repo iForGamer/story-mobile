@@ -46,7 +46,7 @@ public final class TextSplitter {
         return parts;
     }
 
-    static boolean hasWords(String text) {
+    public static boolean hasWords(String text) {
         return text.codePoints().anyMatch(Character::isLetterOrDigit);
     }
 

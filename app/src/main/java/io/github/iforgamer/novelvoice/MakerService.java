@@ -4,26 +4,20 @@ import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.provider.MediaStore;
 import android.util.Log;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Locale;
 
 import io.github.iforgamer.novelvoice.audio.EpisodeMaker;
 import io.github.iforgamer.novelvoice.audio.Speaker;
 import io.github.iforgamer.novelvoice.audio.VoiceSettings;
-import io.github.iforgamer.novelvoice.book.BookFile;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.ui.MainActivity;
 
@@ -148,8 +142,14 @@ public class MakerService extends Service {
         try (Speaker speaker = new Speaker(this, settings)) {
             int seconds = new EpisodeMaker(speaker::save, settings.key(), settings.speed(),
                     new File(getCacheDir(), "pieces")).make(library.text(id, number), output, progress);
-            Uri audio = publish(job, output);
-            String old = job.episode.audio;
+            SaveFolder folder = new SaveFolder(this);
+            // The new file has the same name, so the old one must go first.
+            if (!job.episode.audio.isEmpty()) {
+                folder.delete(Uri.parse(job.episode.audio));
+                change(id, number, e -> e.audio = "");
+            }
+            Uri audio = folder.save(output, job.book.title, String.format(Locale.ROOT, "%03d - %s.m4a",
+                    number, job.episode.chapters().replace('–', '-')));
             try {
                 change(id, number, e -> {
                     e.state = Library.State.DONE;
@@ -158,10 +158,9 @@ public class MakerService extends Service {
                     e.audio = audio.toString();
                 });
             } catch (InterruptedException e) { // stopped or deleted in the last moment
-                remove(audio);
+                folder.delete(audio);
                 throw e;
             }
-            if (!old.isEmpty()) remove(Uri.parse(old));
         } finally {
             output.delete();
         }
@@ -196,51 +195,6 @@ public class MakerService extends Service {
         }
     }
 
-    // --- the finished file ---------------------------------------------------------
-
-    /** Copies the file to Music, where every player finds it. */
-    private Uri publish(Library.Job job, File file) throws IOException {
-        String title = fileName(job.book.title);
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.Audio.Media.DISPLAY_NAME, String.format(Locale.ROOT, "%03d - %s.m4a",
-                job.episode.number, job.episode.chapters().replace('–', '-')));
-        values.put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4");
-        values.put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Novel Voice/" + title);
-        values.put(MediaStore.Audio.Media.IS_PENDING, 1); // hidden until it is complete
-        Uri uri = getContentResolver().insert(MediaStore.Audio.Media.getContentUri(
-                MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-        if (uri == null) throw new IOException("The file couldn't be saved in Music");
-        try {
-            try (InputStream in = new FileInputStream(file);
-                 OutputStream out = getContentResolver().openOutputStream(uri)) {
-                if (out == null) throw new IOException("The file couldn't be saved in Music");
-                BookFile.copy(in, out);
-            }
-            values.clear();
-            values.put(MediaStore.Audio.Media.IS_PENDING, 0);
-            getContentResolver().update(uri, values, null, null);
-            return uri;
-        } catch (IOException | RuntimeException e) {
-            remove(uri);
-            throw e;
-        }
-    }
-
-    private void remove(Uri uri) {
-        try {
-            getContentResolver().delete(uri, null, null);
-        } catch (RuntimeException e) {
-            Log.i(TAG, "The old file is not ours any more: " + e.getMessage());
-        }
-    }
-
-    static String fileName(String title) {
-        String name = title.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", " ").replaceAll("\\s+", " ").trim();
-        if (name.length() > 80) name = name.substring(0, 80).trim();
-        name = name.replaceAll("[. ]+$", "");
-        return name.isEmpty() ? "Novel" : name;
-    }
-
     // --- notifications -----------------------------------------------------------
 
     private PendingIntent openApp() {
@@ -268,7 +222,7 @@ public class MakerService extends Service {
                 new Notification.Builder(this, App.DONE_CHANNEL)
                         .setSmallIcon(R.drawable.ic_voice)
                         .setContentTitle(problem.isEmpty() ? title : "Making audio stopped")
-                        .setContentText(problem.isEmpty() ? "In Music, Novel Voice" : problem)
+                        .setContentText(problem.isEmpty() ? "In the folder " + new SaveFolder(this).name() : problem)
                         .setAutoCancel(true)
                         .setContentIntent(openApp())
                         .build());

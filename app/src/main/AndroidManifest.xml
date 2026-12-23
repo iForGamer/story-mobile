@@ -46,6 +46,20 @@
                 <data android:mimeType="application/epub+zip" />
             </intent-filter>
         </activity>
+        <activity android:name=".ui.ChooseActivity" android:label="@string/choose_novel" android:parentActivityName=".ui.MainActivity" />
+        <activity
+            android:name=".ui.FindActivity"
+            android:exported="true"
+            android:label="@string/find_novel"
+            android:launchMode="singleTop"
+            android:parentActivityName=".ui.MainActivity">
+            <!-- "Share" in a video app. -->
+            <intent-filter android:label="@string/find_novel">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <activity android:name=".ui.BookActivity" android:parentActivityName=".ui.MainActivity" />
         <activity
             android:name=".ui.VoiceActivity"

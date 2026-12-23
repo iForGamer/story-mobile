@@ -78,4 +78,10 @@ public class BookFileTest {
         assertEquals("Chapter1." + (sentence.repeat(50)).replace(" ", "") + "x".repeat(1500) + "“End.”", all.toString());
         assertTrue(pieces.get(1).endsWith("now."));
     }
+
+    @Test public void theSearchQuestion() {
+        String link = FindPrompt.write(" 【和白月光在一起后】 https://b23.tv/abc ");
+        assertTrue(link.contains("和白月光在一起后") && link.contains("Open it if you can"));
+        assertTrue(!FindPrompt.write("A boy reborn in high school").contains("The link goes to"));
+    }
 }

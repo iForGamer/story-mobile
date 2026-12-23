@@ -48,20 +48,23 @@
             android:textSize="16sp" />
     </LinearLayout>
 
-    <Button
-        android:id="@+id/voice"
-        style="@style/Second"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="20dp"
-        android:layout_marginTop="12dp" />
+        android:layout_marginTop="12dp">
 
-    <Button
-        android:id="@+id/open"
-        style="@style/Main"
+        <Button android:id="@+id/voice" style="@style/Second" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_weight="1" />
+        <Button android:id="@+id/folder" style="@style/Second" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" />
+    </LinearLayout>
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="20dp"
-        android:layout_marginVertical="12dp"
-        android:text="@string/open_file" />
+        android:layout_marginVertical="12dp">
+
+        <Button android:id="@+id/find" style="@style/Second" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_weight="1" android:text="@string/find_novel" />
+        <Button android:id="@+id/open" style="@style/Main" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="@string/open_file" />
+    </LinearLayout>
 </LinearLayout>

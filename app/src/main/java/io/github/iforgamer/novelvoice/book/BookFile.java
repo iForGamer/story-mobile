@@ -43,7 +43,7 @@ public final class BookFile {
         public final String title;
         public final int chapters;
 
-        Found(String key, String title, int chapters) {
+        public Found(String key, String title, int chapters) {
             this.key = key;
             this.title = title;
             this.chapters = chapters;
@@ -89,7 +89,8 @@ public final class BookFile {
             if (novel.key.equals(EPUB)) readEpub(zip, chapters);
             else readBackup(zip, novel.key, folder, chapters);
         }
-        if (chapters.isEmpty()) throw new BookException("No chapters were found in this file.");
+        if (chapters.isEmpty()) throw new BookException("No English chapters were found "
+                + "in this file. A Chinese novel must be translated on the computer first.");
         Cleaner.removeNotes(chapters);
         return chapters;
     }

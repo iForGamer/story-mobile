@@ -142,7 +142,7 @@ public class BookActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(e.audio), "audio/mp4")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch (ActivityNotFoundException | SecurityException problem) {
-            Toast.makeText(this, "No player could open it. Look in Music, Novel Voice.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "No player could open it. Look in the folder where it was saved.", Toast.LENGTH_LONG).show();
         }
     }
 

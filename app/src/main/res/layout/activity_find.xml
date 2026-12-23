@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@+id/about" android:text="@string/about_label" />
+
+        <EditText
+            android:id="@id/about"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/field"
+            android:gravity="top"
+            android:hint="@string/about_hint"
+            android:inputType="textMultiLine|textCapSentences"
+            android:maxLines="8"
+            android:minLines="3"
+            android:padding="12dp"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/soft"
+            android:textSize="16sp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+            <Button android:id="@+id/copy" style="@style/Second" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" />
+            <Button android:id="@+id/send" style="@style/Main" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/send_prompt" />
+        </LinearLayout>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:lineSpacingMultiplier="1.15" android:text="@string/find_note" android:textColor="@color/soft" android:textSize="15sp" />
+
+        <TextView android:id="@+id/prompt" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:lineSpacingMultiplier="1.15" android:textColor="@color/ink" android:textIsSelectable="true" android:textSize="14sp" />
+    </LinearLayout>
+</ScrollView>

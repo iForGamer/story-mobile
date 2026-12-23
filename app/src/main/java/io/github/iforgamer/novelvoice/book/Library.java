@@ -63,6 +63,10 @@ public final class Library {
             return null;
         }
 
+        public int chapters() {
+            return episodes.isEmpty() ? 0 : episodes.get(episodes.size() - 1).last;
+        }
+
         public int count(State state) {
             int count = 0;
             for (Episode e : episodes) if (e.state == state) count++;
@@ -143,6 +147,11 @@ public final class Library {
             if (book != null) books.add(book);
         }
         return books;
+    }
+
+    /** The novel with this title, or null. */
+    public synchronized Book withTitle(String title) {
+        return load(id(title));
     }
 
     public synchronized Book book(String id) {

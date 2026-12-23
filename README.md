@@ -14,7 +14,11 @@ voice one sentence at a time. A finished file has no such pauses.
 2. In Novel Voice, press **Open a backup or EPUB** and choose the novel.
 3. Choose the voice and the speed in **Voice and speed**, and press **Try it**.
 4. Select episodes and press **Make audio**. You can close the app or turn off the screen.
-5. The files are in **Music / Novel Voice**, in a folder for each novel.
+5. The files are in **Music / Novel Voice**, or in the folder you chose with **Folder**.
+   Each novel has its own folder there.
+
+**Find a novel** writes a question for an AI app that can search the web, from a link, a
+title or a description. In a video app you can also press Share and choose it.
 
 A newer backup of the same novel adds only the new chapters.
 
@@ -43,8 +47,10 @@ files stay.
 | `audio/Speaker` | Asks a voice app to save a piece, and waits |
 | `audio/EpisodeMaker` | Records every piece, tries again after errors, and joins them |
 | `audio/Wav`, `AacFile` | Trims silence, and writes the `.m4a` file |
+| `SaveFolder` | Saves files in Music, or in the folder you chose |
+| `book/FindPrompt` | Writes the question for finding a novel |
 | `MakerService` | Works through the queue in the background, with a notification |
-| `ui/` | The three screens |
+| `ui/` | The screens |
 
 **Why no voice inside the app?** Android gives every voice app the same interface
 (`TextToSpeech.synthesizeToFile`). So this works with online and offline voices, it has no

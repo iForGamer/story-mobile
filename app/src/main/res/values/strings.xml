@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Novel Voice</string>
-    <string name="open_file">Open a backup or EPUB</string>
+    <string name="open_file">Open a file</string>
     <string name="voice_and_speed">Voice and speed</string>
-    <string name="empty">No novels yet.\n\nIn LNReader, download some chapters. Then make a local backup with only Library data and Downloaded chapters, and open that file here.</string>
+    <string name="empty">No novels yet.\n\nIn LNReader, download some chapters. Then make a local backup with only Library data and Downloaded chapters, and press Open a file. An EPUB works too.</string>
     <string name="reading_file">Reading the file…</string>
     <string name="choose_novel">Which novel?</string>
     <string name="next_five">Next 5</string>
@@ -21,4 +21,14 @@
     <string name="normal">Back to normal</string>
     <string name="voice_note">Episodes made from now on use this voice. To change a finished episode, select it and make it again.</string>
     <string name="sample">\"Do you remember me?\" she asked. The rain had stopped, and the street was quiet. He looked at her for a long time before he answered.</string>
+    <string name="folder_note">Each novel gets its own folder inside the one you choose. Episodes that are already made stay where they are.</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="use_music">Use Music</string>
+    <string name="find_novel">Find a novel</string>
+    <string name="about_label">Link, title, or what you remember</string>
+    <string name="about_hint">Paste a video link with its title, or describe the story</string>
+    <string name="copy_prompt">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="send_prompt">Send to an app</string>
+    <string name="find_note">This writes a question for an AI app that can search the web, such as Gemini. The more of the title or the story it has, the better. In YouTube, Bilibili or TikTok you can also press Share and choose Novel Voice.</string>
 </resources>

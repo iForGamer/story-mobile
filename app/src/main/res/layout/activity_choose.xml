@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ListView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/choices"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:divider="@android:color/transparent"
+    android:dividerHeight="12dp"
+    android:drawSelectorOnTop="false"
+    android:listSelector="@android:color/transparent"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="16dp"
+    android:scrollbarStyle="outsideOverlay" />

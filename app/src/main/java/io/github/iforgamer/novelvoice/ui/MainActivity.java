@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.MakerService;
 import io.github.iforgamer.novelvoice.R;
+import io.github.iforgamer.novelvoice.SaveFolder;
 import io.github.iforgamer.novelvoice.audio.VoiceSettings;
 import io.github.iforgamer.novelvoice.book.BookException;
 import io.github.iforgamer.novelvoice.book.BookFile;
@@ -34,7 +35,7 @@ import io.github.iforgamer.novelvoice.book.Library;
 
 /** The list of novels. New ones come from a file. */
 public class MainActivity extends Activity {
-    private static final int PICK_FILE = 1;
+    private static final int PICK_FILE = 1, PICK_NOVEL = 2, PICK_FOLDER = 3;
 
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private final Repeat refresh = new Repeat(this::show);
@@ -53,6 +54,9 @@ public class MainActivity extends Activity {
         open.setOnClickListener(v -> pickFile());
         findViewById(R.id.voice).setOnClickListener(v ->
                 startActivity(new Intent(this, VoiceActivity.class)));
+        findViewById(R.id.find).setOnClickListener(v ->
+                startActivity(new Intent(this, FindActivity.class)));
+        findViewById(R.id.folder).setOnClickListener(v -> askFolder());
         ListView list = findViewById(R.id.books);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> openBook(books.get(position).id));
@@ -89,8 +93,8 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
         findViewById(R.id.empty).setVisibility(books.isEmpty() ? View.VISIBLE : View.GONE);
         VoiceSettings voice = new VoiceSettings(this);
-        ((Button) findViewById(R.id.voice)).setText(getString(R.string.voice_and_speed)
-                + ": " + VoiceActivity.times(voice.speed()));
+        ((Button) findViewById(R.id.voice)).setText("Voice: " + VoiceActivity.times(voice.speed()));
+        ((Button) findViewById(R.id.folder)).setText("Folder: " + new SaveFolder(this).name());
     }
 
     private void openBook(String id) {
@@ -113,7 +117,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == PICK_FILE && result == RESULT_OK && data != null) read(data.getData());
+        if (result != RESULT_OK || data == null) return;
+        if (request == PICK_FILE) read(data.getData());
+        if (request == PICK_NOVEL) {
+            add(opened(), new BookFile.Found(data.getStringExtra(ChooseActivity.KEY),
+                    data.getStringExtra(ChooseActivity.TITLE), 0));
+        }
+        if (request == PICK_FOLDER) {
+            try {
+                new SaveFolder(this).choose(data.getData());
+            } catch (SecurityException e) {
+                tell("Android doesn't allow this folder. Choose another one.");
+            }
+        }
     }
 
     private void takeSharedFile(Intent intent) {
@@ -151,7 +167,7 @@ public class MainActivity extends Activity {
 
     private void read(Uri uri) {
         if (uri == null) return;
-        File copy = new File(getCacheDir(), "opened.zip");
+        File copy = opened();
         inBackground(() -> {
             try (InputStream in = getContentResolver().openInputStream(uri);
                  OutputStream out = new FileOutputStream(copy)) {
@@ -163,19 +179,17 @@ public class MainActivity extends Activity {
             List<BookFile.Found> found = new BookFile(copy).contents();
             return () -> {
                 if (found.size() == 1) add(copy, found.get(0));
-                else choose(copy, found);
+                else choose(found);
             };
         });
     }
 
-    private void choose(File file, List<BookFile.Found> found) {
-        String[] names = new String[found.size()];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = found.get(i).title + "\n" + count(found.get(i).chapters, "chapter");
-        }
-        new AlertDialog.Builder(this).setTitle(R.string.choose_novel)
-                .setItems(names, (dialog, which) -> add(file, found.get(which)))
-                .setNegativeButton(R.string.cancel, null).show();
+    private File opened() {
+        return new File(getCacheDir(), "opened.zip");
+    }
+
+    private void choose(List<BookFile.Found> found) {
+        startActivityForResult(ChooseActivity.with(this, found), PICK_NOVEL);
     }
 
     private void add(File file, BookFile.Found novel) {
@@ -184,6 +198,24 @@ public class MainActivity extends Activity {
             file.delete();
             return () -> openBook(book.id);
         });
+    }
+
+    // --- the save folder -----------------------------------------------------------
+
+    private void askFolder() {
+        new AlertDialog.Builder(this).setMessage(R.string.folder_note)
+                .setPositiveButton(R.string.choose_folder, (dialog, which) -> {
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER);
+                    } catch (ActivityNotFoundException e) {
+                        tell("This phone has no app for choosing folders.");
+                    }
+                })
+                .setNeutralButton(R.string.use_music, (dialog, which) -> {
+                    new SaveFolder(this).useMusic();
+                    show();
+                })
+                .setNegativeButton(R.string.cancel, null).show();
     }
 
     private void tell(String text) {

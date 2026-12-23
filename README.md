@@ -29,6 +29,10 @@ other player.
 **Find a novel** writes a question for an AI app that can search the web, from a link, a
 title or a description. In a video app you can also press Share and choose it.
 
+Some books put a whole part, or everything, in one page. The app cuts it at the places in
+the table of contents, at lines such as "Chapter 5", or at headings. What is still much
+longer than an episode is cut by size.
+
 A newer backup of the same novel adds only the new chapters.
 
 Some phones end long work to save battery. If it stops by itself, set the battery use of
@@ -44,12 +48,28 @@ To update an app that is already installed, it must be signed with the same key.
 them Android Studio uses its own key, and you must uninstall the old app first. The audio
 files stay.
 
+### Build on GitHub
+
+After every push to `main`, GitHub runs the tests and builds the APK (**Actions**). When
+`versionCode` and `versionName` in `app/build.gradle` are new, it also publishes the APK
+under **Releases**, where the phone can download it.
+
+It needs the signing key once. In the folder with the two key files, make the text of the
+key with `base64 -w0 novel-voice.jks`. Then, on GitHub, under **Settings, Secrets and
+variables, Actions**, add two repository secrets:
+
+| Name | Value |
+|---|---|
+| `SIGNING_KEY` | that long text |
+| `SIGNING_PROPERTIES` | everything in `keystore.properties` |
+
 ## How it works
 
 | Part | What it does |
 |---|---|
 | `book/BookFile` | Finds the novels in a backup or EPUB, and reads their chapters |
 | `book/Html` | Gets the text out of a page, even when its HTML has mistakes |
+| `book/ChapterFinder` | Finds the chapters inside a page that has many |
 | `book/Cleaner` | Removes notes that aren't story, and repeated titles |
 | `book/Library` | Saves novels, episodes and the queue as JSON files |
 | `book/TextSplitter` | Cuts text into pieces of up to 700 letters, after a sentence |

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -92,7 +93,7 @@ public final class BookFile {
         if (chapters.isEmpty()) throw new BookException("No English chapters were found "
                 + "in this file. A Chinese novel must be translated on the computer first.");
         Cleaner.removeNotes(chapters);
-        return chapters;
+        return ChapterFinder.cutLong(chapters);
     }
 
     // --- LNReader backup ---------------------------------------------------
@@ -162,14 +163,22 @@ public final class BookFile {
                     ZipEntry entry = files.getEntry(name);
                     if (entry == null) entry = files.getEntry("Novels/" + name);
                     if (entry == null) continue;
-                    Chapter chapter = Cleaner.chapter(Html.parse(text(files, entry)),
-                            item.optString("name").trim());
-                    if (chapter != null) chapters.add(chapter);
+                    String title = item.optString("name").trim();
+                    List<Html> found = ChapterFinder.split(Html.parse(text(files, entry)), Map.of());
+                    for (Html page : found) {
+                        // LNReader's name is for the whole page. Chapters inside it have their own.
+                        boolean whole = found.size() == 1 || page.heading.isEmpty();
+                        add(chapters, Cleaner.chapter(page, whole ? title : ""));
+                    }
                 }
             }
         } finally {
             pages.delete();
         }
+    }
+
+    private static void add(List<Chapter> chapters, Chapter chapter) {
+        if (chapter != null) chapters.add(chapter);
     }
 
     // --- EPUB ----------------------------------------------------------------
@@ -183,13 +192,20 @@ public final class BookFile {
             String folder = index.contains("/") ? index.substring(0, index.lastIndexOf('/') + 1) : "";
             Map<String, Element> items = new HashMap<>();
             for (Element item : elements(book, "item")) items.put(item.getAttribute("id"), item);
+            Map<String, Map<String, String>> contents = tableOfContents(zip, folder, items);
             for (Element ref : elements(book, "itemref")) {
                 Element item = items.get(ref.getAttribute("idref"));
                 if (item == null || (" " + item.getAttribute("properties") + " ").contains(" nav ")) continue;
-                String href = item.getAttribute("href").replace("+", "%2B");
-                ZipEntry page = zip.getEntry(resolve(folder + URLDecoder.decode(href, "UTF-8")));
-                Chapter chapter = page == null ? null : Cleaner.chapter(Html.parse(text(zip, page)), "");
-                if (chapter != null) chapters.add(chapter);
+                String path = path(folder, item.getAttribute("href"));
+                ZipEntry page = zip.getEntry(path);
+                if (page == null) continue;
+                Map<String, String> inside = contents.getOrDefault(path, Map.of());
+                List<Html> found = ChapterFinder.split(Html.parse(text(zip, page)), inside);
+                for (Html part : found) {
+                    // The title can be a picture. Then only the table of contents knows it.
+                    boolean unknown = part.heading.isEmpty() && part == found.get(0);
+                    add(chapters, Cleaner.chapter(part, unknown ? inside.getOrDefault("", "") : ""));
+                }
             }
             List<Element> titles = elements(book, "title");
             String title = titles.isEmpty() ? "" : titles.get(0).getTextContent().trim();
@@ -197,6 +213,45 @@ public final class BookFile {
         } catch (IndexOutOfBoundsException | IllegalArgumentException e) {
             throw new BookException("This EPUB can't be read.");
         }
+    }
+
+    /**
+     * Reads the table of contents: for each page, the names inside it and their
+     * titles. The empty name is the start of the page.
+     */
+    private static Map<String, Map<String, String>> tableOfContents(ZipFile zip, String folder,
+            Map<String, Element> items) {
+        Map<String, Map<String, String>> contents = new HashMap<>();
+        for (Element item : items.values()) {
+            boolean modern = (" " + item.getAttribute("properties") + " ").contains(" nav ");
+            if (!modern && !item.getAttribute("media-type").equals("application/x-dtbncx+xml")) continue;
+            try {
+                String file = path(folder, item.getAttribute("href"));
+                String base = file.contains("/") ? file.substring(0, file.lastIndexOf('/') + 1) : "";
+                for (Element entry : elements(xml(zip, file), modern ? "a" : "navPoint")) {
+                    Element target = modern ? entry : first(entry, "content");
+                    Element label = modern ? entry : first(entry, "text");
+                    if (target == null || label == null) continue;
+                    String[] link = target.getAttribute(modern ? "href" : "src").split("#", 2);
+                    String title = label.getTextContent().replaceAll("\\s+", " ").trim();
+                    if (title.isEmpty() || link[0].isEmpty()) continue;
+                    contents.computeIfAbsent(path(base, link[0]), p -> new LinkedHashMap<>())
+                            .putIfAbsent(link.length > 1 ? link[1] : "", title);
+                }
+            } catch (IOException | BookException | IllegalArgumentException e) {
+                // A damaged table of contents: the pages themselves are enough.
+            }
+        }
+        return contents;
+    }
+
+    private static Element first(Element parent, String name) {
+        NodeList nodes = parent.getElementsByTagNameNS("*", name);
+        return nodes.getLength() == 0 ? null : (Element) nodes.item(0);
+    }
+
+    private static String path(String folder, String href) throws IOException {
+        return resolve(folder + URLDecoder.decode(href.replace("+", "%2B"), "UTF-8"));
     }
 
     private static Document xml(ZipFile zip, String name) throws BookException, IOException {

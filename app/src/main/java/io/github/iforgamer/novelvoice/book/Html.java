@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Gets the paragraphs and the first heading out of a page.
@@ -16,7 +18,9 @@ import java.util.Set;
 final class Html {
     private static final Set<String> BLOCKS = Set.of("p", "div", "br", "li", "h1", "h2", "h3",
             "h4", "h5", "h6", "section", "blockquote", "tr", "body", "hr");
-    private static final Set<String> HEADINGS = Set.of("h1", "h2", "h3");
+    private static final Set<String> INSIDE_HEADING = Set.of("br", "div", "section");
+    private static final int LONGEST_HEADING = 200;
+    private static final Pattern ANCHOR = Pattern.compile("\\b(?:id|name)\\s*=\\s*[\"']?([^\"'\\s>]+)");
     private static final Set<String> HIDDEN = Set.of("script", "style", "head");
     private static final Map<String, String> ENTITIES = new HashMap<>();
 
@@ -27,17 +31,49 @@ final class Html {
         for (int i = 0; i < pairs.length; i += 2) ENTITIES.put(pairs[i], pairs[i + 1]);
     }
 
+    /** A piece of text. The level is 1 to 6 for a heading, and 0 for a paragraph. */
+    static final class Block {
+        final String text;
+        final int level;
+
+        Block(String text, int level) {
+            this.text = text;
+            this.level = level;
+        }
+    }
+
+    final List<Block> blocks = new ArrayList<>();
+    /** Names inside the page, and the block that each one points to. */
+    final Map<String, Integer> anchors = new HashMap<>();
+    /** The blocks again: the first big heading, and everything else. */
     final List<String> paragraphs = new ArrayList<>();
     String heading = "";
 
     private final StringBuilder now = new StringBuilder();
-    private boolean inHeading;
+    private int level;
 
     static Html parse(String page) {
         Html html = new Html();
         html.read(page);
         html.endBlock();
+        html.sort();
         return html;
+    }
+
+    /** A part of a page, with a known title. */
+    static Html of(String heading, List<Block> blocks) {
+        Html html = new Html();
+        html.heading = heading;
+        html.blocks.addAll(blocks);
+        for (Block b : blocks) html.paragraphs.add(b.text);
+        return html;
+    }
+
+    private void sort() {
+        for (Block b : blocks) {
+            if (heading.isEmpty() && b.level >= 1 && b.level <= 3) heading = b.text;
+            else paragraphs.add(b.text);
+        }
     }
 
     private void read(String page) {
@@ -65,13 +101,22 @@ final class Html {
             }
             String name = page.substring(nameStart, nameEnd).toLowerCase(Locale.ROOT);
             at = tagEnd(page, nameEnd);
+            if (!closing) {
+                Matcher anchor = ANCHOR.matcher(page).region(nameEnd, at);
+                while (anchor.find()) anchors.putIfAbsent(anchor.group(1), blocks.size());
+            }
             boolean empty = at >= 2 && page.charAt(at - 2) == '/';
             if (HIDDEN.contains(name) && !closing && !empty) {
                 int end = indexOfClosing(page, name, at);
                 at = end < 0 ? page.length() : tagEnd(page, end + 2);
             } else if (BLOCKS.contains(name)) {
+                boolean isHeading = name.length() == 2 && name.charAt(0) == 'h' && name.charAt(1) != 'r';
+                if (level > 0 && !isHeading && INSIDE_HEADING.contains(name) && now.length() < LONGEST_HEADING) {
+                    now.append(' '); // "Chapter 1<br>The start" is one heading
+                    continue;
+                }
                 endBlock();
-                if (HEADINGS.contains(name)) inHeading = !closing;
+                level = isHeading && !closing ? name.charAt(1) - '0' : 0;
             }
         }
     }
@@ -121,8 +166,7 @@ final class Html {
         String text = clean(now.toString());
         now.setLength(0);
         if (text.isEmpty()) return;
-        if (inHeading && heading.isEmpty()) heading = text;
-        else paragraphs.add(text);
+        blocks.add(new Block(text, level));
     }
 
     private static String clean(String text) {

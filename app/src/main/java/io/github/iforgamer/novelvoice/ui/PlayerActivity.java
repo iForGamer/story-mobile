@@ -34,7 +34,7 @@ import io.github.iforgamer.novelvoice.player.PlayerService;
 
 /** Plays an episode and shows its text. The paragraph that is read is marked. */
 public class PlayerActivity extends Activity {
-    static final String BOOK = "book", EPISODE = "episode", START = "start";
+    public static final String BOOK = "book", EPISODE = "episode", START = "start";
     private static final float[] SPEEDS = {0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f};
     private static final int[] SLEEP = {0, PlayerService.END_OF_EPISODE, 10, 15, 30, 45, 60, 90};
     private static final int LEAVE_ALONE = 8000; // after you scroll, before it follows again

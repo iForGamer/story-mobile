@@ -76,6 +76,32 @@ public final class Samples {
         return file;
     }
 
+    /** Pages with several chapters, and an old and a new table of contents. */
+    public static File parts(File file) throws IOException {
+        String story = "<p>" + "word ".repeat(70) + "</p>";
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        files.put("META-INF/container.xml", utf8("<container xmlns=\"urn:x\"><rootfiles>"
+                + "<rootfile full-path=\"OPS/content.opf\"/></rootfiles></container>"));
+        files.put("OPS/content.opf", utf8("<package xmlns=\"http://www.idpf.org/2007/opf\""
+                + " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><metadata><dc:title>Parts</dc:title></metadata>"
+                + "<manifest><item id=\"n\" href=\"nav.xhtml\" properties=\"nav\"/>"
+                + "<item id=\"t\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>"
+                + "<item id=\"a\" href=\"Text/a.xhtml\"/><item id=\"b\" href=\"Text/b.xhtml\"/>"
+                + "<item id=\"c\" href=\"Text/c.xhtml\"/></manifest>"
+                + "<spine><itemref idref=\"a\"/><itemref idref=\"b\"/><itemref idref=\"c\"/></spine></package>"));
+        files.put("OPS/nav.xhtml", utf8("<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><nav><ol>"
+                + "<li><a href=\"Text/a.xhtml#one\">The Fox</a></li>"
+                + "<li><a href=\"Text/a.xhtml#two\">The Crow</a></li></ol></nav></body></html>"));
+        files.put("OPS/toc.ncx", utf8("<ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\"><navMap><navPoint>"
+                + "<navLabel><text>A Picture Title</text></navLabel><content src=\"Text/b.xhtml\"/></navPoint></navMap></ncx>"));
+        files.put("OPS/Text/a.xhtml", utf8("<body><p id=\"one\">The Fox</p>" + story + "<p id=\"two\">The Crow</p>"
+                + story + "</body>"));
+        files.put("OPS/Text/b.xhtml", utf8("<body><p><img src=\"title.png\"/></p>" + story + "</body>"));
+        files.put("OPS/Text/c.xhtml", utf8("<body><p>Chapter 3</p>" + story + "<p>Chapter 4</p>" + story + "</body>"));
+        Files.write(file.toPath(), zip(files));
+        return file;
+    }
+
     /** A .wav with silence, a tone and silence. */
     public static void wav(File file, int rate, double quiet, double tone) throws IOException {
         int silent = (int) (rate * quiet), loud = (int) (rate * tone);

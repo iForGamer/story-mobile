@@ -17,8 +17,8 @@ android {
         applicationId 'io.github.iforgamer.novelvoice'
         minSdk 29
         targetSdk 34
-        versionCode 4
-        versionName '1.3'
+        versionCode 5
+        versionName '1.4'
         testInstrumentationRunner 'io.github.iforgamer.novelvoice.TestRunner'
     }
     signingConfigs {
@@ -27,6 +27,13 @@ android {
             storePassword key.storePassword
             keyAlias key.keyAlias
             keyPassword key.keyPassword
+        }
+    }
+    // The tests that need no phone also run on the computer: ./gradlew testDebugUnitTest
+    sourceSets {
+        test.java {
+            srcDir 'src/androidTest/java'
+            include '**/Samples.java', '**/book/*Test.java', '**/audio/*Test.java'
         }
     }
     buildTypes {
@@ -43,4 +50,6 @@ android {
 dependencies {
     // The app itself uses nothing but Android. This is only for the tests.
     androidTestImplementation 'junit:junit:4.13.2'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303' // on a phone it is part of Android
 }

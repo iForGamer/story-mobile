@@ -34,7 +34,10 @@ import io.github.iforgamer.novelvoice.book.Chapter;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.State;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
+import io.github.iforgamer.novelvoice.ui.ChapterActivity;
 import io.github.iforgamer.novelvoice.ui.MainActivity;
+import io.github.iforgamer.novelvoice.ui.PlayerActivity;
+import io.github.iforgamer.novelvoice.ui.PreviewActivity;
 import io.github.iforgamer.novelvoice.ui.VoiceActivity;
 
 /** The whole app on real Android: screens, background work and finished files. */
@@ -207,6 +210,61 @@ public class AppTest {
         click(screen, R.id.test);
         picture("voice");
         assertEquals(View.GONE, screen.findViewById(R.id.problem).getVisibility());
+    }
+
+    private void tap(Activity screen, int list, int row) {
+        phone.runOnMainSync(() -> {
+            ListView view = screen.findViewById(list);
+            view.performItemClick(view.getAdapter().getView(row, null, view), row, row);
+        });
+    }
+
+    @Test public void previewLeavesTextOut() throws Exception {
+        List<Chapter> chapters = chapters(3, 3000, "Hello.");
+        chapters.add(0, new Chapter("Contents", new ArrayList<>(List.of("One, two and three", "The end"))));
+        String id = library.add("Preview", chapters).id;
+        Activity book = open(BookActivity.class, id);
+        click(book, R.id.preview);
+        Activity preview = phone.startActivitySync(new Intent(app, PreviewActivity.class).putExtra("book", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        ListView list = preview.findViewById(R.id.chapters);
+        waitFor("the chapters", () -> list.getCount() == 4);
+        picture("preview");
+        phone.runOnMainSync(() -> list.getChildAt(0).findViewById(R.id.check).performClick());
+        assertEquals(3, library.spoken(id, 1).size());
+
+        Activity chapter = phone.startActivitySync(new Intent(app, ChapterActivity.class).putExtra("book", id)
+                .putExtra("episode", 1).putExtra("index", 1).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        tap(chapter, R.id.text, 0);
+        picture("chapter");
+        assertEquals("", library.spoken(id, 1).get(0).title);
+        click(chapter, R.id.next);
+        click(chapter, R.id.skip);
+        assertEquals(2, library.spoken(id, 1).size());
+        assertEquals("Put chapter back", text(chapter, R.id.skip));
+    }
+
+    @Test public void playsAndRemembers() throws Exception {
+        String id = library.add("Player", chapters(3, 1500, "Hello.")).id;
+        library.queue(id, List.of(1));
+        MakerService.start(app);
+        waitFor("the audio", () -> episode(id, 1).state == State.DONE);
+        Activity player = phone.startActivitySync(new Intent(app, PlayerActivity.class)
+                .putExtra(PlayerActivity.BOOK, id).putExtra(PlayerActivity.EPISODE, 1)
+                .putExtra(PlayerActivity.START, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("playing", () -> text(player, R.id.play).equals("Pause") && !text(player, R.id.time).startsWith("0:00"));
+        assertEquals(6, ((ListView) player.findViewById(R.id.text)).getCount()); // 3 titles and 3 paragraphs
+        int third = (int) library.lines(id, episode(id, 1)).get(4).start;
+        tap(player, R.id.text, 4);
+        waitFor("the jump", () -> ((SeekBar) player.findViewById(R.id.bar)).getProgress() >= third * 1000);
+        picture("player");
+        click(player, R.id.play);
+        waitFor("pause", () -> text(player, R.id.play).equals("Play"));
+        waitFor("the saved place", () -> episode(id, 1).position >= third);
+        phone.runOnMainSync(player::finish);
+        Activity main = open(MainActivity.class, null);
+        assertEquals(View.VISIBLE, main.findViewById(R.id.resume).getVisibility());
+        picture("continue");
     }
 
     @Test public void theListOfNovels() throws Exception {

@@ -46,15 +46,17 @@ public class TestRunner extends Instrumentation {
                 text.append(failure.getTrace(), 0, Math.min(1500, failure.getTrace().length())).append('\n');
             }
         });
-        int run = 0;
+        int run = 0, problems = 0;
         for (Class<?> test : new Class<?>[]{BookFileTest.class, LibraryTest.class, EpisodeMakerTest.class,
                 AppTest.class}) {
             if (!test.getSimpleName().contains(only)) continue;
             Result result = junit.run(test);
             run += result.getRunCount();
+            problems += result.getFailureCount();
             text.append(test.getSimpleName()).append(": ").append(result.getRunCount()).append(" tests, ")
                     .append(result.getFailureCount()).append(" failed\n");
         }
+        text.append(problems == 0 ? "ALL PASSED\n" : "PROBLEMS: " + problems + "\n");
         Bundle result = new Bundle();
         result.putString(REPORT_KEY_STREAMRESULT, text + "Total: " + run + "\n");
         finish(Activity.RESULT_OK, result);

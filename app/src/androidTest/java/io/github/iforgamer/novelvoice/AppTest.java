@@ -1,0 +1,233 @@
+package io.github.iforgamer.novelvoice;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.net.Uri;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ListView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+
+import io.github.iforgamer.novelvoice.audio.VoiceSettings;
+import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.Library;
+import io.github.iforgamer.novelvoice.book.Library.State;
+import io.github.iforgamer.novelvoice.ui.BookActivity;
+import io.github.iforgamer.novelvoice.ui.MainActivity;
+import io.github.iforgamer.novelvoice.ui.VoiceActivity;
+
+/** The whole app on real Android: screens, background work and finished files. */
+public class AppTest {
+    private static final int SLOW = 240; // seconds. Emulators can be very slow
+
+    private final TestRunner phone = TestRunner.self;
+    private final App app = (App) phone.getTargetContext().getApplicationContext();
+    private final Library library = app.library();
+    private final VoiceSettings voice = new VoiceSettings(app);
+
+    @Before public void empty() {
+        for (Library.Book book : library.books()) library.delete(book.id);
+        voice.setEngine(phone.getContext().getPackageName()); // the tone voice of the tests
+        voice.setSpeed(100);
+        voice.setPitch(100);
+    }
+
+    @After public void stop() throws Exception {
+        library.stopAll();
+    }
+
+    private static void waitFor(String what, Callable<Boolean> ready) throws Exception {
+        long end = SystemClock.elapsedRealtime() + SLOW * 1000L;
+        while (!ready.call()) {
+            assertTrue("Waited too long: " + what, SystemClock.elapsedRealtime() < end);
+            SystemClock.sleep(200);
+        }
+    }
+
+    private Activity open(Class<?> screen, String book) {
+        return phone.startActivitySync(new Intent(app, screen).putExtra(BookActivity.ID, book)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+    }
+
+    private void click(Activity screen, int id) {
+        phone.runOnMainSync(() -> screen.findViewById(id).performClick());
+    }
+
+    private String text(Activity screen, int id) {
+        String[] text = new String[1];
+        phone.runOnMainSync(() -> text[0] = ((TextView) screen.findViewById(id)).getText().toString());
+        return text[0];
+    }
+
+    /** Saves the screen to look at: adb pull /sdcard/Android/data/.../files */
+    private void picture(String name) throws Exception {
+        phone.waitForIdleSync();
+        SystemClock.sleep(2500);
+        Bitmap bitmap = phone.getUiAutomation().takeScreenshot();
+        if (bitmap == null) return;
+        try (FileOutputStream out = new FileOutputStream(new File(app.getExternalFilesDir(null), name + ".png"))) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    private static List<Chapter> chapters(int count, int size, String text) {
+        List<Chapter> chapters = new ArrayList<>();
+        for (int i = 1; i <= count; i++) {
+            StringBuilder paragraph = new StringBuilder(text);
+            while (paragraph.length() < size) paragraph.append(" Sentence ").append(paragraph.length()).append('.');
+            chapters.add(new Chapter("Chapter " + i, new ArrayList<>(List.of(paragraph.toString()))));
+        }
+        return chapters;
+    }
+
+    private Library.Episode episode(String id, int number) {
+        return library.book(id).episode(number);
+    }
+
+    /** Reads the finished file like a player does, and returns its length in seconds. */
+    private double check(String address) throws Exception {
+        MediaExtractor media = new MediaExtractor();
+        try {
+            media.setDataSource(app, Uri.parse(address), null);
+            assertEquals(1, media.getTrackCount());
+            MediaFormat format = media.getTrackFormat(0);
+            assertEquals("audio/mp4a-latm", format.getString(MediaFormat.KEY_MIME));
+            assertEquals(ToneVoice.RATE, format.getInteger(MediaFormat.KEY_SAMPLE_RATE));
+            media.selectTrack(0);
+            long last = 0;
+            while (media.getSampleTime() >= 0) {
+                last = media.getSampleTime();
+                if (!media.advance()) break;
+            }
+            return last / 1e6;
+        } finally {
+            media.release();
+        }
+    }
+
+    @Test public void makesAudioFromTheScreenToTheMusicFolder() throws Exception {
+        String id = library.add("A Test: Novel?", chapters(3, 16000, "Hello.")).id; // 2 episodes
+        Activity screen = open(BookActivity.class, id);
+        assertEquals("Make audio", text(screen, R.id.make));
+        click(screen, R.id.next);
+        assertEquals("Make 2 episodes", text(screen, R.id.make));
+        voice.setSpeed(200);
+        click(screen, R.id.make);
+        waitFor("recording", () -> episode(id, 1).state == State.WORKING && episode(id, 1).percent > 20);
+        picture("working");
+        waitFor("episode 2", () -> episode(id, 2).state != State.WAITING && episode(id, 2).state != State.WORKING);
+        assertEquals(episode(id, 1).error, State.DONE, episode(id, 1).state);
+        assertEquals(episode(id, 2).error, State.DONE, episode(id, 2).state);
+
+        double length = check(episode(id, 1).audio);
+        assertEquals(episode(id, 1).seconds, length, 2);
+        double expected = 0; // twice as fast, and the silence of each piece replaced by a short gap
+        for (Chapter c : library.text(id, 1)) for (String p : c.paragraphs) expected += p.length() / 16.0 / 2;
+        assertTrue(length + " s for " + expected, length > expected && length < expected * 1.05 + 5);
+        try (Cursor cursor = app.getContentResolver().query(Uri.parse(episode(id, 1).audio), new String[]{
+                MediaStore.Audio.Media.RELATIVE_PATH, MediaStore.Audio.Media.DISPLAY_NAME,
+                MediaStore.Audio.Media.IS_MUSIC}, null, null, null)) {
+            assertTrue(cursor.moveToFirst());
+            assertEquals("Music/Novel Voice/A Test Novel/", cursor.getString(0));
+            assertEquals("001 - Chapters 1-2.m4a", cursor.getString(1));
+            assertEquals(1, cursor.getInt(2));
+        }
+        String old = episode(id, 2).audio;
+        library.queue(id, List.of(2)); // again: the new file replaces the old one
+        MakerService.start(app);
+        waitFor("again", () -> episode(id, 2).state == State.DONE && !episode(id, 2).audio.equals(old));
+        SystemClock.sleep(1000);
+        try (Cursor cursor = app.getContentResolver().query(Uri.parse(old), null, null, null, null)) {
+            assertEquals(0, cursor.getCount());
+        }
+    }
+
+    @Test public void stopsAndContinues() throws Exception {
+        String id = library.add("Stop", chapters(1, 25000, "Hello.")).id;
+        library.queue(id, List.of(1));
+        MakerService.start(app);
+        waitFor("recording", () -> episode(id, 1).percent > 20);
+        MakerService.stop(app);
+        waitFor("stop", () -> episode(id, 1).state == State.NEW);
+        SystemClock.sleep(3000);
+        assertEquals(State.NEW, episode(id, 1).state);
+        int kept = new File(app.getCacheDir(), "pieces").listFiles().length;
+        assertTrue("kept " + kept, kept > 5);
+        library.queue(id, List.of(1));
+        MakerService.start(app);
+        waitFor("the end", () -> episode(id, 1).state == State.DONE);
+        check(episode(id, 1).audio);
+    }
+
+    @Test public void showsWhyItFailed() throws Exception {
+        String id = library.add("Broken", chapters(1, 200, "BROKEN.")).id;
+        library.queue(id, List.of(1));
+        MakerService.start(app);
+        waitFor("the failure", () -> episode(id, 1).state == State.FAILED); // after its attempts
+        assertEquals("The voice app has no internet", episode(id, 1).error);
+        Activity screen = open(BookActivity.class, id);
+        click(screen, R.id.next); // a failed one can be chosen again
+        assertEquals("Make 1 episode", text(screen, R.id.make));
+        picture("failed");
+    }
+
+    @Test public void voiceScreen() throws Exception {
+        Activity screen = open(VoiceActivity.class, null);
+        waitFor("the voice app", () -> screen.findViewById(R.id.test).isEnabled());
+        android.widget.Spinner voices = screen.findViewById(R.id.voice);
+        waitFor("the voices", () -> voices.getCount() == 3); // its own choice, high and low
+        phone.runOnMainSync(() -> {
+            voices.setSelection(2);
+            ((SeekBar) screen.findViewById(R.id.speed)).setProgress(8);
+        });
+        waitFor("the choice", () -> voice.voice().equals("tone-low"));
+        assertEquals(90, voice.speed());
+        assertEquals("Speed: 0.9×", text(screen, R.id.speed_label));
+        click(screen, R.id.test);
+        picture("voice");
+        assertEquals(View.GONE, screen.findViewById(R.id.problem).getVisibility());
+    }
+
+    @Test public void theListOfNovels() throws Exception {
+        Activity empty = open(MainActivity.class, null);
+        assertEquals(View.VISIBLE, empty.findViewById(R.id.empty).getVisibility());
+        picture("empty");
+        library.add("After a Breakup, I Found Out That My Best Friend is a Cool School Girl", chapters(30, 8000, "Hi."));
+        String id = library.add("An Iceberg CEO? Clearly a Cunning Little Devil!", chapters(40, 8000, "Hi.")).id;
+        library.queue(id, List.of(1, 2, 3, 4));
+        library.update(id, 1, e -> { e.state = State.DONE; e.seconds = 1790; e.audio = "content://media/1"; });
+        library.update(id, 2, e -> { e.state = State.DONE; e.seconds = 1874; e.audio = "content://media/2"; });
+        library.update(id, 3, e -> { e.state = State.WORKING; e.percent = 42; });
+        Activity main = open(MainActivity.class, null);
+        assertEquals(2, ((ListView) main.findViewById(R.id.books)).getCount());
+        picture("main");
+        Activity book = open(BookActivity.class, id);
+        click(book, R.id.next);
+        assertTrue(((Button) book.findViewById(R.id.make)).isEnabled());
+        assertEquals(View.VISIBLE, book.findViewById(R.id.stop).getVisibility());
+        picture("book");
+        library.stopAll();
+        assertFalse(library.wanted(id, 3));
+    }
+}

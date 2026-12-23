@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A voice app for the tests. It "speaks" with a tone, so no internet is needed. -->
+        <service
+            android:name="io.github.iforgamer.novelvoice.ToneVoice"
+            android:exported="true"
+            android:label="Tone voice (test)">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

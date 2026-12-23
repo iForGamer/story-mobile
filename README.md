@@ -1,0 +1,62 @@
+# Novel Voice
+
+An Android app that turns English web novels into audio files you can play without
+internet. It reads a backup made by [LNReader](https://github.com/LNReader/lnreader)
+or an `.epub` file, and uses any voice app installed on the phone.
+
+Reading aloud inside a reader app pauses between sentences, because it asks for the
+voice one sentence at a time. A finished file has no such pauses.
+
+## Use
+
+1. In LNReader, download some chapters. Make a **Local Backup** with only
+   **Library data** and **Downloaded chapters**.
+2. In Novel Voice, press **Open a backup or EPUB** and choose the novel.
+3. Choose the voice and the speed in **Voice and speed**, and press **Try it**.
+4. Select episodes and press **Make audio**. You can close the app or turn off the screen.
+5. The files are in **Music / Novel Voice**, in a folder for each novel.
+
+A newer backup of the same novel adds only the new chapters.
+
+Some phones end long work to save battery. If it stops by itself, set the battery use of
+Novel Voice **and of the voice app** to unrestricted in Android's settings.
+
+## Build
+
+Open the folder in Android Studio, or run `./gradlew assembleDebug`. The app itself uses
+no libraries, only Android (10 or newer).
+
+To update an app that is already installed, it must be signed with the same key. Put
+`novel-voice.jks` and `keystore.properties` in this folder. They are not in git. Without
+them Android Studio uses its own key, and you must uninstall the old app first. The audio
+files stay.
+
+## How it works
+
+| Part | What it does |
+|---|---|
+| `book/BookFile` | Finds the novels in a backup or EPUB, and reads their chapters |
+| `book/Html` | Gets the text out of a page, even when its HTML has mistakes |
+| `book/Cleaner` | Removes notes that aren't story, and repeated titles |
+| `book/Library` | Saves novels, episodes and the queue as JSON files |
+| `book/TextSplitter` | Cuts text into pieces of up to 700 letters, after a sentence |
+| `audio/Speaker` | Asks a voice app to save a piece, and waits |
+| `audio/EpisodeMaker` | Records every piece, tries again after errors, and joins them |
+| `audio/Wav`, `AacFile` | Trims silence, and writes the `.m4a` file |
+| `MakerService` | Works through the queue in the background, with a notification |
+| `ui/` | The three screens |
+
+**Why no voice inside the app?** Android gives every voice app the same interface
+(`TextToSpeech.synthesizeToFile`). So this works with online and offline voices, it has no
+internet permission, and nothing here breaks when a voice service changes.
+
+**Why `.m4a` and not `.mp3`?** Android can't write MP3 without extra libraries. M4A plays
+in the same players.
+
+**Why keep the pieces?** They stay in the cache until the episode is finished. After a stop,
+a crash or a restart it continues with the next piece.
+
+## Tests
+
+`app/src/androidTest` runs on an emulator, not on your own phone, because it empties the
+list of novels. It has its own voice app that "speaks" tones. See `TestRunner`.

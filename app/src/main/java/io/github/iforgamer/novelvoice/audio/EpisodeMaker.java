@@ -1,0 +1,181 @@
+package io.github.iforgamer.novelvoice.audio;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.TextSplitter;
+
+/**
+ * Makes one audio file from the text of an episode.
+ *
+ * First it records every piece, then it joins them. The recordings stay until
+ * the episode is finished, so after a stop or a crash it continues there.
+ */
+public class EpisodeMaker {
+    private static final int GAP_MS = 380;
+    private static final int CHAPTER_GAP_MS = 1100;
+    private static final int[] WAIT_SECONDS = {2, 6, 20, 60};
+    /** Nobody speaks faster than this. A shorter recording lost its end. */
+    private static final double MOST_CHARS_PER_SECOND = 60;
+
+    public interface Voice {
+        void save(String text, File file) throws IOException, InterruptedException;
+    }
+
+    public interface Progress {
+        /** Called often. It throws InterruptedException when the user pressed Stop. */
+        void at(int percent) throws InterruptedException;
+    }
+
+    private final Voice voice;
+    private final String voiceKey;
+    private final File folder;
+    private final int speed;
+
+    public EpisodeMaker(Voice voice, String voiceKey, int speed, File folder) {
+        this.voice = voice;
+        this.voiceKey = voiceKey;
+        this.speed = speed;
+        this.folder = folder;
+    }
+
+    private static final class Piece {
+        final File file;
+        final String text;
+        final boolean startsChapter;
+
+        Piece(File file, String text, boolean startsChapter) {
+            this.file = file;
+            this.text = text;
+            this.startsChapter = startsChapter;
+        }
+    }
+
+    /** Returns the length in seconds. */
+    public int make(List<Chapter> chapters, File output, Progress progress)
+            throws IOException, InterruptedException {
+        List<Piece> pieces = new ArrayList<>();
+        for (Chapter chapter : chapters) {
+            boolean first = true;
+            for (String text : TextSplitter.split(chapter)) {
+                pieces.add(new Piece(new File(folder, name(text)), text, first));
+                first = false;
+            }
+        }
+        if (pieces.isEmpty()) throw new IOException("There is no text to read in this episode");
+        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("There is no space left");
+        removeOthers(pieces);
+        for (int i = 0; i < pieces.size(); i++) {
+            progress.at(i * 95 / pieces.size());
+            if (!pieces.get(i).file.isFile()) record(pieces.get(i), progress, i * 95 / pieces.size());
+        }
+        return join(pieces, output, progress);
+    }
+
+    /** The name comes from the text and the voice, so a change records it again. */
+    private String name(String text) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest((voiceKey + "|" + text).getBytes(StandardCharsets.UTF_8));
+            StringBuilder name = new StringBuilder();
+            for (int i = 0; i < 12; i++) name.append(String.format("%02x", hash[i]));
+            return name + ".wav";
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Old recordings from another episode or voice only fill the phone. */
+    private void removeOthers(List<Piece> pieces) {
+        Set<String> needed = new HashSet<>();
+        for (Piece p : pieces) needed.add(p.file.getName());
+        File[] files = folder.listFiles();
+        if (files != null) for (File f : files) if (!needed.contains(f.getName())) f.delete();
+    }
+
+    private void record(Piece piece, Progress progress, int percent)
+            throws IOException, InterruptedException {
+        File partial = new File(folder, piece.file.getName() + ".new");
+        for (int attempt = 0; ; attempt++) {
+            try {
+                partial.delete();
+                voice.save(piece.text, partial);
+                double least = piece.text.length() / (MOST_CHARS_PER_SECOND * Math.max(1, speed / 100.0));
+                if (Wav.read(partial).trimmed().seconds() < least) {
+                    throw new IOException("The voice app returned no sound. Is it online?");
+                }
+                if (!partial.renameTo(piece.file)) throw new IOException("There is no space left");
+                return;
+            } catch (IOException e) {
+                partial.delete();
+                if (attempt == WAIT_SECONDS.length) throw e;
+                for (int s = 0; s < WAIT_SECONDS[attempt]; s++) {
+                    progress.at(percent); // Stop works while it waits
+                    pause();
+                }
+            }
+        }
+    }
+
+    void pause() throws InterruptedException {
+        Thread.sleep(1000);
+    }
+
+    /** Where the sound goes. Tests use their own. */
+    interface Output extends AutoCloseable {
+        void write(short[] samples);
+        void finish();
+        int seconds();
+        @Override void close();
+    }
+
+    Output open(File file, int rate, int channels) throws IOException {
+        AacFile aac = new AacFile(file, rate, channels);
+        return new Output() {
+            @Override public void write(short[] samples) { aac.write(samples); }
+            @Override public void finish() { aac.finish(); }
+            @Override public int seconds() { return aac.seconds(); }
+            @Override public void close() { aac.close(); }
+        };
+    }
+
+    private int join(List<Piece> pieces, File output, Progress progress)
+            throws IOException, InterruptedException {
+        Output out = null;
+        int rate = 0, channels = 0;
+        try {
+            for (int i = 0; i < pieces.size(); i++) {
+                progress.at(95 + i * 5 / pieces.size());
+                Wav wav = Wav.read(pieces.get(i).file).trimmed();
+                if (out == null) {
+                    rate = wav.rate;
+                    channels = wav.channels;
+                    out = open(output, rate, channels);
+                } else {
+                    if (wav.rate != rate || wav.channels != channels) {
+                        throw new IOException("The voice changed in the middle. Make this episode again.");
+                    }
+                    out.write(Wav.silence(rate, channels,
+                            pieces.get(i).startsChapter ? CHAPTER_GAP_MS : GAP_MS));
+                }
+                out.write(wav.samples);
+            }
+            out.finish();
+            int seconds = out.seconds();
+            for (Piece p : pieces) p.file.delete();
+            return seconds;
+        } catch (IllegalStateException | IllegalArgumentException e) { // from Android's encoder
+            throw new IOException("The audio file couldn't be written", e);
+        } finally {
+            if (out != null) out.close();
+        }
+    }
+}

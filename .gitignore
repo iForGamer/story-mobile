@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+# The signing key: never commit these
+*.jks
+keystore.properties
+# Your own books
+*.zip
+*.epub

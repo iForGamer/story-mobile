@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The key that signs the app. It is not in git. Without it, Android Studio's own
+// debug key is used, and the phone asks you to uninstall the old app first.
+def keyFile = rootProject.file('keystore.properties')
+def key = new Properties()
+if (keyFile.exists()) keyFile.withInputStream { key.load(it) }
+
+android {
+    namespace 'io.github.iforgamer.novelvoice'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'io.github.iforgamer.novelvoice'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        testInstrumentationRunner 'io.github.iforgamer.novelvoice.TestRunner'
+    }
+    signingConfigs {
+        if (keyFile.exists()) personal {
+            storeFile rootProject.file(key.storeFile)
+            storePassword key.storePassword
+            keyAlias key.keyAlias
+            keyPassword key.keyPassword
+        }
+    }
+    buildTypes {
+        def config = keyFile.exists() ? signingConfigs.personal : signingConfigs.debug
+        debug { signingConfig config }
+        release { signingConfig config; minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // The app itself uses nothing but Android. This is only for the tests.
+    androidTestImplementation 'junit:junit:4.13.2'
+}

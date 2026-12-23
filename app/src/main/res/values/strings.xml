@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Novel Voice</string>
+    <string name="open_file">Open a backup or EPUB</string>
+    <string name="voice_and_speed">Voice and speed</string>
+    <string name="empty">No novels yet.\n\nIn LNReader, download some chapters. Then make a local backup with only Library data and Downloaded chapters, and open that file here.</string>
+    <string name="reading_file">Reading the file…</string>
+    <string name="choose_novel">Which novel?</string>
+    <string name="next_five">Next 5</string>
+    <string name="select_all">All new</string>
+    <string name="clear">Clear</string>
+    <string name="delete">Delete novel</string>
+    <string name="delete_question">Remove this novel from the app? The finished audio files stay in Music.</string>
+    <string name="cancel">Cancel</string>
+    <string name="stop">Stop</string>
+    <string name="voice_app">Voice app</string>
+    <string name="voice">Voice</string>
+    <string name="speed">Speed</string>
+    <string name="pitch">Pitch</string>
+    <string name="try_it">Try it</string>
+    <string name="normal">Back to normal</string>
+    <string name="voice_note">Episodes made from now on use this voice. To change a finished episode, select it and make it again.</string>
+    <string name="sample">\"Do you remember me?\" she asked. The rain had stopped, and the street was quiet. He looked at her for a long time before he answered.</string>
+</resources>

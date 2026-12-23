@@ -1,0 +1,93 @@
+package io.github.iforgamer.novelvoice.audio;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.iforgamer.novelvoice.Samples;
+import io.github.iforgamer.novelvoice.book.Chapter;
+
+public class EpisodeMakerTest {
+    @Rule public TemporaryFolder folder = new TemporaryFolder();
+
+    private final List<Chapter> chapters = List.of(
+            new Chapter("Chapter 1", List.of("One. ".repeat(100), "Two. ".repeat(100))),
+            new Chapter("Chapter 2", List.of("Three.")));
+    private final List<String> recorded = new ArrayList<>();
+    private int problems = 0;
+
+    /** Counts the sound instead of writing a real file. */
+    private final class TestMaker extends EpisodeMaker {
+        long samples;
+        boolean finished;
+
+        TestMaker(String voice) {
+            super((text, file) -> {
+                if (problems-- > 0) throw new IOException("no internet");
+                recorded.add(text);
+                Samples.wav(file, 24000, 0.5, text.length() / 20.0);
+            }, voice, 100, new File(folder.getRoot(), "pieces"));
+        }
+
+        @Override void pause() {}
+
+        @Override Output open(File file, int rate, int channels) {
+            assertEquals(24000, rate);
+            return new Output() {
+                @Override public void write(short[] sound) { samples += sound.length; }
+                @Override public void finish() { finished = true; }
+                @Override public int seconds() { return (int) (samples / 24000); }
+                @Override public void close() {}
+            };
+        }
+    }
+
+    @Test public void joinsPiecesWithTheSameGaps() throws Exception {
+        TestMaker maker = new TestMaker("andrew");
+        maker.make(chapters, folder.newFile(), percent -> {});
+        assertTrue(maker.finished);
+        assertEquals("Chapter 1.", recorded.get(0));
+        double sound = 0;
+        for (String text : recorded) sound += text.length() / 20.0 + 0.06; // and a small margin
+        // The voice's own half seconds are gone. Between chapters the gap is longer.
+        double gaps = (recorded.size() - 2) * 0.38 + 1.1;
+        assertEquals(sound + gaps, maker.samples / 24000.0, 0.05);
+        assertEquals(0, new File(folder.getRoot(), "pieces").listFiles().length);
+    }
+
+    @Test public void triesAgainAndThenGivesUp() throws Exception {
+        problems = 3;
+        new TestMaker("andrew").make(chapters, folder.newFile(), percent -> {});
+        problems = 100;
+        assertEquals("no internet", assertThrows(IOException.class, () ->
+                new TestMaker("andrew").make(chapters, folder.newFile(), percent -> {})).getMessage());
+    }
+
+    @Test public void continuesAfterAStop() throws Exception {
+        int[] calls = {0};
+        assertThrows(InterruptedException.class, () -> new TestMaker("andrew").make(chapters, folder.newFile(), p -> {
+            if (++calls[0] == 3) throw new InterruptedException();
+        }));
+        int before = recorded.size();
+        assertEquals(2, before);
+        new TestMaker("andrew").make(chapters, folder.newFile(), percent -> {});
+        assertEquals(recorded.size(), recorded.stream().distinct().count()); // nothing twice
+    }
+
+    @Test public void silenceIsAProblem() {
+        EpisodeMaker maker = new EpisodeMaker((text, file) -> Samples.wav(file, 24000, 1, 0), "x", 100, folder.getRoot()) {
+            @Override void pause() {}
+        };
+        assertTrue(assertThrows(IOException.class, () -> maker.make(chapters, folder.newFile(), p -> {}))
+                .getMessage().contains("no sound"));
+    }
+}

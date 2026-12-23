@@ -1,0 +1,317 @@
+package io.github.iforgamer.novelvoice.book;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * The novels and their episodes, saved as files:
+ *
+ *   books/ID/book.json   the title, and the state of every episode
+ *   books/ID/7.json      the text of episode 7
+ *
+ * The screens and the background work use the same object, so every method is
+ * synchronized. Each one reads the file and writes it again. That is fast
+ * enough here, and nothing can be out of date.
+ */
+public final class Library {
+    public enum State { NEW, WAITING, WORKING, DONE, FAILED }
+
+    public static final class Episode {
+        public final int number, first, last;
+        public State state = State.NEW;
+        public int percent;
+        public int seconds;
+        public String error = "";
+        public String audio = ""; // the address of the finished file
+
+        Episode(int number, int first, int last) {
+            this.number = number;
+            this.first = first;
+            this.last = last;
+        }
+
+        public String chapters() {
+            return first == last ? "Chapter " + first : "Chapters " + first + "–" + last;
+        }
+    }
+
+    public static final class Book {
+        public final String id, title;
+        public final List<Episode> episodes = new ArrayList<>();
+        String lastTitle = "";
+
+        Book(String id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+
+        public Episode episode(int number) {
+            for (Episode e : episodes) if (e.number == number) return e;
+            return null;
+        }
+
+        public int count(State state) {
+            int count = 0;
+            for (Episode e : episodes) if (e.state == state) count++;
+            return count;
+        }
+    }
+
+    /** About 30 minutes, measured with Andrew at normal speed. */
+    static final int EPISODE_CHARS = 31_500;
+
+    private final File folder;
+
+    public Library(File folder) {
+        this.folder = folder;
+    }
+
+    // --- add -----------------------------------------------------------------
+
+    /**
+     * Saves a novel. A newer file of a novel that is already here adds only the
+     * chapters after the last one, because sites limit how fast you can download.
+     */
+    public synchronized Book add(String title, List<Chapter> chapters) throws IOException {
+        String id = id(title);
+        Book book = load(id);
+        int start = 0;
+        if (book == null) book = new Book(id, title);
+        else start = after(book, chapters);
+        int number = book.episodes.size();
+        for (int from = start; from < chapters.size(); ) {
+            int to = from, length = 0;
+            // Whole chapters only. Take one more while at least half of it fits.
+            while (to < chapters.size()
+                    && (to == from || length + chapters.get(to).length() / 2 <= EPISODE_CHARS)) {
+                length += chapters.get(to++).length();
+            }
+            number++;
+            saveText(id, number, chapters.subList(from, to));
+            book.episodes.add(new Episode(number, from + 1, to));
+            book.lastTitle = chapters.get(to - 1).title;
+            from = to;
+        }
+        save(book);
+        return book;
+    }
+
+    /** Finds the last chapter we have in the new list, by its title or else its number. */
+    private static int after(Book book, List<Chapter> chapters) {
+        int last = book.episodes.isEmpty() ? 0 : book.episodes.get(book.episodes.size() - 1).last;
+        int best = -1;
+        for (int i = 0; i < chapters.size(); i++) {
+            boolean same = !book.lastTitle.isEmpty() && chapters.get(i).title.equals(book.lastTitle);
+            if (same && (best < 0 || Math.abs(i + 1 - last) < Math.abs(best - last))) best = i + 1;
+        }
+        return best < 0 ? last : best;
+    }
+
+    private static String id(String title) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(title.getBytes(StandardCharsets.UTF_8));
+            StringBuilder id = new StringBuilder();
+            for (int i = 0; i < 8; i++) id.append(String.format("%02x", hash[i]));
+            return id.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every Android has it
+        }
+    }
+
+    // --- read ------------------------------------------------------------------
+
+    public synchronized List<Book> books() {
+        File[] folders = folder.listFiles(File::isDirectory);
+        List<Book> books = new ArrayList<>();
+        if (folders == null) return books;
+        Arrays.sort(folders, Comparator.comparingLong(File::lastModified).reversed());
+        for (File f : folders) {
+            Book book = load(f.getName());
+            if (book != null) books.add(book);
+        }
+        return books;
+    }
+
+    public synchronized Book book(String id) {
+        return load(id);
+    }
+
+    public synchronized List<Chapter> text(String id, int number) throws IOException {
+        try {
+            JSONArray json = new JSONArray(read(new File(folder, id + "/" + number + ".json")));
+            List<Chapter> chapters = new ArrayList<>();
+            for (int i = 0; i < json.length(); i++) {
+                JSONArray lines = json.getJSONObject(i).getJSONArray("paragraphs");
+                List<String> paragraphs = new ArrayList<>();
+                for (int n = 0; n < lines.length(); n++) paragraphs.add(lines.getString(n));
+                chapters.add(new Chapter(json.getJSONObject(i).getString("title"), paragraphs));
+            }
+            return chapters;
+        } catch (JSONException e) {
+            throw new IOException("The text of this episode is damaged", e);
+        }
+    }
+
+    // --- the queue ---------------------------------------------------------------
+
+    /** Puts episodes in the queue. Those already waiting stay where they are. */
+    public synchronized void queue(String id, List<Integer> numbers) throws IOException {
+        Book book = load(id);
+        if (book == null) return;
+        for (Episode e : book.episodes) {
+            if (numbers.contains(e.number) && e.state != State.WAITING && e.state != State.WORKING) {
+                e.state = State.WAITING;
+                e.percent = 0;
+                e.error = "";
+            }
+        }
+        save(book);
+    }
+
+    /** One episode to make, and its novel. */
+    public static final class Job {
+        public final Book book;
+        public final Episode episode;
+
+        Job(Book book, Episode episode) {
+            this.book = book;
+            this.episode = episode;
+        }
+    }
+
+    /** The next episode. An interrupted one comes first, then the novels in order. */
+    public synchronized Job next() {
+        for (State state : new State[]{State.WORKING, State.WAITING}) {
+            for (Book book : books()) {
+                for (Episode e : book.episodes) if (e.state == state) return new Job(book, e);
+            }
+        }
+        return null;
+    }
+
+    public synchronized int waiting() {
+        int count = 0;
+        for (Book b : books()) count += b.count(State.WAITING) + b.count(State.WORKING);
+        return count;
+    }
+
+    /** Takes every episode out of the queue. */
+    public synchronized void stopAll() throws IOException {
+        for (Book book : books()) {
+            for (Episode e : book.episodes) {
+                if (e.state == State.WAITING || e.state == State.WORKING) {
+                    e.state = e.audio.isEmpty() ? State.NEW : State.DONE;
+                }
+            }
+            save(book);
+        }
+    }
+
+    public interface Change {
+        void apply(Episode episode);
+    }
+
+    /** Changes one episode. Returns false when it is gone or was stopped. */
+    public synchronized boolean update(String id, int number, Change change) throws IOException {
+        Book book = load(id);
+        Episode episode = book == null ? null : book.episode(number);
+        if (episode == null || episode.state != State.WAITING && episode.state != State.WORKING) return false;
+        change.apply(episode);
+        save(book);
+        return true;
+    }
+
+    /** Is the episode still in the queue? */
+    public synchronized boolean wanted(String id, int number) {
+        Book book = load(id);
+        Episode e = book == null ? null : book.episode(number);
+        return e != null && (e.state == State.WAITING || e.state == State.WORKING);
+    }
+
+    public synchronized void delete(String id) {
+        File[] files = new File(folder, id).listFiles();
+        if (files != null) for (File f : files) f.delete();
+        new File(folder, id).delete();
+    }
+
+    // --- files -----------------------------------------------------------------
+
+    private Book load(String id) {
+        File file = new File(folder, id + "/book.json");
+        if (!file.isFile()) return null;
+        try {
+            JSONObject json = new JSONObject(read(file));
+            Book book = new Book(id, json.getString("title"));
+            book.lastTitle = json.optString("lastTitle");
+            JSONArray episodes = json.getJSONArray("episodes");
+            for (int i = 0; i < episodes.length(); i++) {
+                JSONObject item = episodes.getJSONObject(i);
+                Episode e = new Episode(item.getInt("number"), item.getInt("first"), item.getInt("last"));
+                e.state = State.valueOf(item.getString("state"));
+                e.percent = item.optInt("percent");
+                e.seconds = item.optInt("seconds");
+                e.error = item.optString("error");
+                e.audio = item.optString("audio");
+                book.episodes.add(e);
+            }
+            return book;
+        } catch (JSONException | IOException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private void save(Book book) throws IOException {
+        try {
+            JSONArray episodes = new JSONArray();
+            for (Episode e : book.episodes) {
+                episodes.put(new JSONObject().put("number", e.number).put("first", e.first)
+                        .put("last", e.last).put("state", e.state.name()).put("percent", e.percent)
+                        .put("seconds", e.seconds).put("error", e.error).put("audio", e.audio));
+            }
+            write(new File(folder, book.id + "/book.json"), new JSONObject().put("title", book.title)
+                    .put("lastTitle", book.lastTitle).put("episodes", episodes).toString());
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private void saveText(String id, int number, List<Chapter> chapters) throws IOException {
+        try {
+            JSONArray json = new JSONArray();
+            for (Chapter c : chapters) {
+                json.put(new JSONObject().put("title", c.title).put("paragraphs", new JSONArray(c.paragraphs)));
+            }
+            write(new File(folder, id + "/" + number + ".json"), json.toString());
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    private static String read(File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    }
+
+    /** Writes to another name first, so a crash can't leave half a file. */
+    private static void write(File file, String text) throws IOException {
+        File parent = file.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("No space to save the novel");
+        File partial = new File(parent, file.getName() + ".new");
+        try (FileOutputStream out = new FileOutputStream(partial)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+        if (!partial.renameTo(file)) throw new IOException("The novel could not be saved");
+    }
+}

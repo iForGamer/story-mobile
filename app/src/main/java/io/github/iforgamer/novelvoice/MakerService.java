@@ -76,6 +76,7 @@ public class MakerService extends Service {
             if (worker == null) {
                 worker = new Thread(this::work, "maker");
                 worker.start();
+                Background.watch(this);
             }
         }
         return START_STICKY; // Android starts it again if it had to end it
@@ -93,6 +94,7 @@ public class MakerService extends Service {
                 synchronized (this) {
                     if (failed < GIVE_UP_AFTER && library.next() != null) continue;
                     worker = null;
+                    Background.stopWatching(this);
                     stopForeground(STOP_FOREGROUND_REMOVE);
                     if (failed >= GIVE_UP_AFTER) stopTheRest(problem);
                     if (made > 0 || failed > 0) tellResult(made, problem);

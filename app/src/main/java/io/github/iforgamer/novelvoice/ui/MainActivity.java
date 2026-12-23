@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import io.github.iforgamer.novelvoice.App;
+import io.github.iforgamer.novelvoice.Background;
 import io.github.iforgamer.novelvoice.MakerService;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.SaveFolder;
@@ -57,6 +58,8 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, VoiceActivity.class)));
         findViewById(R.id.find).setOnClickListener(v ->
                 startActivity(new Intent(this, FindActivity.class)));
+        findViewById(R.id.background).setOnClickListener(v ->
+                startActivity(new Intent(this, BackgroundActivity.class)));
         findViewById(R.id.folder).setOnClickListener(v -> askFolder());
         ListView list = findViewById(R.id.books);
         list.setAdapter(adapter);
@@ -94,6 +97,9 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
         findViewById(R.id.empty).setVisibility(books.isEmpty() ? View.VISIBLE : View.GONE);
         showResume();
+        boolean stops = !Background.allowed(this) || !Background.interruption(this).isEmpty()
+                && !Background.allowed(this, Background.voiceApp(this));
+        findViewById(R.id.background).setVisibility(stops ? View.VISIBLE : View.GONE);
         VoiceSettings voice = new VoiceSettings(this);
         ((Button) findViewById(R.id.voice)).setText("Voice: " + VoiceActivity.times(voice.speed()));
         ((Button) findViewById(R.id.folder)).setText("Folder: " + new SaveFolder(this).name());

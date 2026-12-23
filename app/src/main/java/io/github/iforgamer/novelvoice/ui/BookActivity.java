@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.TreeSet;
 
 import io.github.iforgamer.novelvoice.App;
+import io.github.iforgamer.novelvoice.Background;
 import io.github.iforgamer.novelvoice.MakerService;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.SaveFolder;
@@ -155,6 +156,9 @@ public class BookActivity extends Activity {
             library.queue(book.id, new ArrayList<>(chosen));
             chosen.clear();
             MakerService.start(this);
+            if (!Background.allowed(this) && !Background.asked(this)) {
+                startActivity(new Intent(this, BackgroundActivity.class));
+            }
         } catch (IOException e) {
             Toast.makeText(this, "The list couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
         }

@@ -30,16 +30,26 @@ public final class Speaker implements AutoCloseable {
     private static final int PIECE_SECONDS = 180;
     private static final String AFTER = "-after";
 
-    private final TextToSpeech speech;
+    private final Context context;
+    private final VoiceSettings settings;
+    private TextToSpeech speech;
+    private boolean lost; // the phone may have ended the voice app
     private Voice story, dialogue; // dialogue is null when one voice reads everything
     private boolean inDialogue;
     private final Map<String, CompletableFuture<String>> running = new ConcurrentHashMap<>();
 
     public Speaker(Context context, VoiceSettings settings) throws IOException, InterruptedException {
+        this.context = context;
+        this.settings = settings;
+        connect();
+    }
+
+    private void connect() throws IOException, InterruptedException {
+        inDialogue = false;
         CountDownLatch ready = new CountDownLatch(1);
         int[] status = {TextToSpeech.ERROR};
         String engine = settings.engine().isEmpty() ? null : settings.engine();
-        speech = new TextToSpeech(context.getApplicationContext(), result -> {
+        TextToSpeech speech = this.speech = new TextToSpeech(context.getApplicationContext(), result -> {
             status[0] = result;
             ready.countDown();
         }, engine);
@@ -81,6 +91,11 @@ public final class Speaker implements AutoCloseable {
 
     /** Saves the text as a .wav file. */
     public void save(String text, File file, boolean spoken) throws IOException, InterruptedException {
+        if (lost) {
+            speech.shutdown();
+            connect();
+            lost = false;
+        }
         if (dialogue != null && spoken != inDialogue) {
             speech.setVoice(spoken ? dialogue : story);
             inDialogue = spoken;
@@ -90,6 +105,7 @@ public final class Speaker implements AutoCloseable {
         running.put(id, done);
         try {
             if (speech.synthesizeToFile(text, new Bundle(), file, id) != TextToSpeech.SUCCESS) {
+                lost = true;
                 throw new IOException("The voice app stopped");
             }
             // When a voice app fails before its first sound, Android says nothing. This
@@ -99,6 +115,7 @@ public final class Speaker implements AutoCloseable {
             if (!problem.isEmpty()) throw new IOException(problem);
         } catch (TimeoutException e) {
             speech.stop();
+            lost = true;
             throw new IOException("The voice app didn't answer");
         } catch (ExecutionException e) {
             throw new IOException(e);

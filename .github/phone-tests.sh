@@ -14,3 +14,25 @@ if ! grep -q "ALL PASSED" phone/result.txt; then
   grep -E "NovelVoiceTest|MakerService|PlayerService|AndroidRuntime|TextToSpeech" phone/log.txt | tail -150
   exit 1
 fi
+
+echo "--- Ending the app in the middle of its work"
+state() { adb shell "cat /data/data/$APP/files/books/*/book.json" | tr ',{' '\n\n' | grep -E '"(state|percent)"' | tr -d '\n'; }
+adb root; sleep 5; adb wait-for-device
+adb shell dumpsys deviceidle whitelist +$APP
+adb shell am instrument -w -e prepare 1 $APP.test/$APP.TestRunner
+adb shell am start -W -n $APP/.ui.MainActivity
+sleep 12
+adb shell input keyevent KEYCODE_HOME; adb shell input keyevent KEYCODE_SLEEP
+OLD=$(adb shell pidof $APP); echo "Process $OLD: $(state)"
+adb shell kill -9 $OLD
+NEW=""
+for i in $(seq 30); do
+  sleep 3; NEW=$(adb shell pidof $APP || true)
+  [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] && break
+done
+echo "Process $NEW after $((i * 3)) seconds: $(state)"
+[ -n "$NEW" ] && [ "$NEW" != "$OLD" ] || { echo "The app did NOT start again"; exit 1; }
+for i in $(seq 60); do state | grep -q DONE && break; sleep 5; done
+echo "In the end: $(state)"
+state | grep -q DONE || { adb logcat -d | grep -E "NovelVoice|ActivityManager.*novelvoice" | tail -60; exit 1; }
+echo "The app started again by itself and finished the episode"

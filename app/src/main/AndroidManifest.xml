@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Without this, Android 11 and newer hide the installed voice apps. -->
     <queries>
@@ -72,6 +73,8 @@
 
         <activity android:name=".ui.PlayerActivity" android:launchMode="singleTop" android:parentActivityName=".ui.MainActivity" />
 
+        <activity android:name=".ui.BackgroundActivity" android:label="@string/background" />
+        <receiver android:name=".Background" android:exported="false" />
         <service
             android:name=".player.PlayerService"
             android:exported="false"

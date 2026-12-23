@@ -57,4 +57,11 @@
     <string name="delete_audio">Delete audio</string>
     <string name="always_delete">Always delete after hearing</string>
     <string name="dialogue_voice">Voice for dialogue</string>
+    <string name="background">Recording with the screen off</string>
+    <string name="background_note">Recording takes long, and Android stops apps to save battery. Allow both apps below to go on while the screen is off.</string>
+    <string name="allow">Allow</string>
+    <string name="open_settings">Open its settings</string>
+    <string name="still_stops">If it still stops</string>
+    <string name="still_stops_note">Some phones, such as Samsung, Xiaomi, Oppo and Huawei, have a battery manager of their own. This website shows where it is on each phone.</string>
+    <string name="phone_help">Find my phone</string>
 </resources>

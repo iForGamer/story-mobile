@@ -20,6 +20,8 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         library = new Library(new File(getFilesDir(), "books"));
+        // The work goes on, but the user should know why it stopped.
+        if (library.waiting() > 0) Background.interrupted(this);
         NotificationManager manager = getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(
                 WORK_CHANNEL, "Making audio", NotificationManager.IMPORTANCE_LOW));

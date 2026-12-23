@@ -17,8 +17,8 @@ android {
         applicationId 'io.github.iforgamer.novelvoice'
         minSdk 29
         targetSdk 34
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
         testInstrumentationRunner 'io.github.iforgamer.novelvoice.TestRunner'
     }
     signingConfigs {

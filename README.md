@@ -44,8 +44,10 @@ longer than an episode is cut by size.
 
 A newer backup of the same novel adds only the new chapters.
 
-Some phones end long work to save battery. If it stops by itself, set the battery use of
-Novel Voice **and of the voice app** to unrestricted in Android's settings.
+Phones end long work to save battery. The first time you make audio, the app asks to go on
+while the screen is off. Allow it, and set the battery use of the voice app to unrestricted
+too. If the work is ended anyway, it starts again within about 10 minutes, or when you open
+the app, and continues where it was.
 
 ## Build
 
@@ -89,6 +91,7 @@ variables, Actions**, add two repository secrets:
 | `audio/Wav`, `AacFile` | Trims silence, and writes the `.m4a` file |
 | `SaveFolder` | Saves files in Music, or in the folder you chose |
 | `book/FindPrompt` | Writes the question for finding a novel |
+| `Background` | Asks to work with the screen off, and starts ended work again |
 | `MakerService` | Works through the queue in the background, with a notification |
 | `player/PlayerService` | Plays episodes in the background, with buttons on the lock screen |
 | `book/Line` | A paragraph and the second when it is read |

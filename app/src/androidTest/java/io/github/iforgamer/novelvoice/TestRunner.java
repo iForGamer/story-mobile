@@ -26,15 +26,22 @@ import io.github.iforgamer.novelvoice.book.LibraryTest;
 public class TestRunner extends Instrumentation {
     static TestRunner self;
     private String only;
+    private boolean prepare;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         self = this;
         only = arguments.getString("only", "");
+        prepare = arguments.containsKey("prepare");
         start();
     }
 
     @Override public void onStart() {
+        if (prepare) { // for phone-tests.sh, which ends the app in the middle of its work
+            AppTest.leaveWork();
+            finish(Activity.RESULT_OK, new Bundle());
+            return;
+        }
         StringBuilder text = new StringBuilder("\n");
         JUnitCore junit = new JUnitCore();
         junit.addListener(new RunListener() {

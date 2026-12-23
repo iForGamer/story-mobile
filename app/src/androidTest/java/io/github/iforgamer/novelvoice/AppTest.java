@@ -34,6 +34,7 @@ import io.github.iforgamer.novelvoice.book.Chapter;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.State;
 import io.github.iforgamer.novelvoice.player.PlayerMemory;
+import io.github.iforgamer.novelvoice.ui.BackgroundActivity;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
 import io.github.iforgamer.novelvoice.ui.ChapterActivity;
 import io.github.iforgamer.novelvoice.ui.FixesActivity;
@@ -58,6 +59,7 @@ public class AppTest {
         voice.setPitch(100);
         voice.setDialogue("");
         new PlayerMemory(app).setDeletesHeard(false);
+        Background.setAsked(app); // the question has its own test
     }
 
     @After public void stop() throws Exception {
@@ -269,6 +271,56 @@ public class AppTest {
         Activity main = open(MainActivity.class, null);
         assertEquals(View.VISIBLE, main.findViewById(R.id.resume).getVisibility());
         picture("continue");
+    }
+
+    /** Leaves two long episodes in the queue. */
+    static void leaveWork() {
+        App app = (App) TestRunner.self.getTargetContext().getApplicationContext();
+        Library library = app.library();
+        try {
+            for (Library.Book book : library.books()) library.delete(book.id);
+            new VoiceSettings(app).setEngine(TestRunner.self.getContext().getPackageName());
+            library.queue(library.add("Ended", chapters(2, 60000, "Hello.")).id, List.of(1, 2));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void shell(String command) throws Exception {
+        try (java.io.InputStream out = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                phone.getUiAutomation().executeShellCommand(command))) {
+            while (out.read() >= 0) { /* wait for the end */ }
+        }
+    }
+
+    @Test public void worksWhileThePhoneSleeps() throws Exception {
+        String app = this.app.getPackageName();
+        shell("dumpsys deviceidle whitelist -" + app);
+        Activity screen = open(BackgroundActivity.class, null);
+        assertEquals(View.VISIBLE, screen.findViewById(R.id.allow).getVisibility());
+        picture("background");
+        shell("dumpsys deviceidle whitelist +" + app);
+        phone.callActivityOnResume(screen);
+        assertTrue(Background.allowed(this.app));
+        phone.runOnMainSync(() -> screen.onWindowFocusChanged(true));
+        assertEquals("Allowed", text(screen, R.id.app_state));
+
+        String id = library.add("Sleep", chapters(1, 25000, "Hello.")).id;
+        library.queue(id, List.of(1));
+        MakerService.start(this.app);
+        waitFor("recording", () -> episode(id, 1).percent > 5);
+        try {
+            shell("input keyevent KEYCODE_SLEEP");
+            shell("dumpsys battery unplug");
+            shell("dumpsys deviceidle force-idle");
+            waitFor("the end", () -> episode(id, 1).state == State.DONE);
+        } finally {
+            shell("dumpsys deviceidle unforce");
+            shell("dumpsys battery reset");
+            shell("input keyevent KEYCODE_WAKEUP");
+            shell("wm dismiss-keyguard");
+        }
+        check(episode(id, 1).audio);
     }
 
     @Test public void wordFixesScreen() throws Exception {

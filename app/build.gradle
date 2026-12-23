@@ -31,10 +31,7 @@ android {
     }
     // The tests that need no phone also run on the computer: ./gradlew testDebugUnitTest
     sourceSets {
-        test.java {
-            srcDir 'src/androidTest/java'
-            include '**/Samples.java', '**/book/*Test.java', '**/audio/*Test.java'
-        }
+        test.java.srcDir 'src/androidTest/java'
     }
     buildTypes {
         def config = keyFile.exists() ? signingConfigs.personal : signingConfigs.debug
@@ -52,4 +49,8 @@ dependencies {
     androidTestImplementation 'junit:junit:4.13.2'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303' // on a phone it is part of Android
+}
+
+tasks.withType(Test).configureEach {
+    exclude '**/AppTest*' // this one needs a phone
 }

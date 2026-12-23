@@ -188,7 +188,7 @@ public class AppTest {
         library.queue(id, List.of(1));
         MakerService.start(app);
         waitFor("the failure", () -> episode(id, 1).state == State.FAILED); // after its attempts
-        assertEquals("The voice app has no internet", episode(id, 1).error);
+        assertEquals("The voice app returned nothing. Is it online?", episode(id, 1).error);
         Activity screen = open(BookActivity.class, id);
         click(screen, R.id.next); // a failed one can be chosen again
         assertEquals("Make 1 episode", text(screen, R.id.make));
@@ -245,7 +245,7 @@ public class AppTest {
     }
 
     @Test public void playsAndRemembers() throws Exception {
-        String id = library.add("Player", chapters(3, 1500, "Hello.")).id;
+        String id = library.add("Player", chapters(3, 600, "Hello.")).id;
         library.queue(id, List.of(1));
         MakerService.start(app);
         waitFor("the audio", () -> episode(id, 1).state == State.DONE);

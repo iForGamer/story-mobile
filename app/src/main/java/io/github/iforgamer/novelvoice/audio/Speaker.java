@@ -28,6 +28,7 @@ import java.util.concurrent.TimeoutException;
 public final class Speaker implements AutoCloseable {
     private static final int START_SECONDS = 40;
     private static final int PIECE_SECONDS = 180;
+    private static final String AFTER = "-after";
 
     private final TextToSpeech speech;
     private final Map<String, CompletableFuture<String>> running = new ConcurrentHashMap<>();
@@ -80,6 +81,9 @@ public final class Speaker implements AutoCloseable {
             if (speech.synthesizeToFile(text, new Bundle(), file, id) != TextToSpeech.SUCCESS) {
                 throw new IOException("The voice app stopped");
             }
+            // When a voice app fails before its first sound, Android says nothing. This
+            // silence comes next in line, so when it is reached, the text is over.
+            speech.playSilentUtterance(1, TextToSpeech.QUEUE_ADD, id + AFTER);
             String problem = done.get(PIECE_SECONDS, TimeUnit.SECONDS);
             if (!problem.isEmpty()) throw new IOException(problem);
         } catch (TimeoutException e) {
@@ -93,6 +97,10 @@ public final class Speaker implements AutoCloseable {
     }
 
     private void end(String id, String problem) {
+        if (id.endsWith(AFTER)) {
+            id = id.substring(0, id.length() - AFTER.length());
+            problem = "The voice app returned nothing. Is it online?";
+        }
         CompletableFuture<String> done = running.get(id);
         if (done != null) done.complete(problem);
     }

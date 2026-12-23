@@ -51,12 +51,13 @@ public class EpisodeMaker {
     private static final class Piece {
         final File file;
         final String text;
-        final boolean startsChapter;
+        final boolean startsChapter, title;
 
-        Piece(File file, String text, boolean startsChapter) {
+        Piece(File file, String text, boolean startsChapter, boolean title) {
             this.file = file;
             this.text = text;
             this.startsChapter = startsChapter;
+            this.title = title;
         }
     }
 
@@ -77,11 +78,12 @@ public class EpisodeMaker {
         for (Chapter chapter : chapters) {
             boolean first = true;
             for (String text : TextSplitter.split(chapter)) {
-                pieces.add(new Piece(new File(folder, name(text)), text, first));
+                pieces.add(new Piece(new File(folder, name(text)), text, first,
+                        first && TextSplitter.hasWords(chapter.title)));
                 first = false;
             }
         }
-        if (pieces.isEmpty()) throw new IOException("There is no text to read in this episode");
+        if (pieces.isEmpty()) throw new IOException("Everything in this episode is left out. Press Preview to choose what to read");
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("There is no space left");
         removeOthers(pieces);
         for (int i = 0; i < pieces.size(); i++) {
@@ -181,7 +183,7 @@ public class EpisodeMaker {
                     out.write(gap);
                     samples += gap.length;
                 }
-                Line.addPiece(lines, pieces.get(i).text, pieces.get(i).startsChapter,
+                Line.addPiece(lines, pieces.get(i).text, pieces.get(i).title,
                         samples / (double) channels / rate, wav.seconds());
                 out.write(wav.samples);
                 samples += wav.samples.length;

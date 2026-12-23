@@ -15,12 +15,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The novels and their episodes, saved as files:
  *
  *   books/ID/book.json   the title, and the state of every episode
- *   books/ID/7.json      the text of episode 7
+ *   books/ID/7.json      the text of episode 7, and what to leave out of it
  *   books/ID/7.times.json  when the voice reads each paragraph of it
  *
  * The screens and the background work use the same object, so every method is
@@ -169,7 +171,11 @@ public final class Library {
                 JSONArray lines = json.getJSONObject(i).getJSONArray("paragraphs");
                 List<String> paragraphs = new ArrayList<>();
                 for (int n = 0; n < lines.length(); n++) paragraphs.add(lines.getString(n));
-                chapters.add(new Chapter(json.getJSONObject(i).getString("title"), paragraphs));
+                Chapter chapter = new Chapter(json.getJSONObject(i).getString("title"), paragraphs);
+                chapter.skip = json.getJSONObject(i).optBoolean("skip");
+                JSONArray leftOut = json.getJSONObject(i).optJSONArray("leftOut");
+                for (int n = 0; leftOut != null && n < leftOut.length(); n++) chapter.leftOut.add(leftOut.getInt(n));
+                chapters.add(chapter);
             }
             return chapters;
         } catch (JSONException e) {
@@ -177,11 +183,30 @@ public final class Library {
         }
     }
 
+    /** The text for the voice: without what you left out in the preview. */
+    public synchronized List<Chapter> spoken(String id, int number) throws IOException {
+        List<Chapter> chapters = new ArrayList<>();
+        for (Chapter c : text(id, number)) if (!c.skip) chapters.add(c.spoken());
+        return chapters;
+    }
+
+    /** Saves what to leave out of one chapter. `index` is its place in the episode. */
+    public synchronized void leaveOut(String id, int number, int index, boolean skip, Set<Integer> leftOut)
+            throws IOException {
+        List<Chapter> chapters = text(id, number);
+        Chapter chapter = chapters.get(index);
+        chapter.skip = skip;
+        TreeSet<Integer> chosen = new TreeSet<>(leftOut); // it can be the same set
+        chapter.leftOut.clear();
+        chapter.leftOut.addAll(chosen);
+        saveText(id, number, chapters);
+    }
+
     /** The text to read along. Older episodes have no saved times, so those are guessed. */
     public synchronized List<Line> lines(String id, Episode episode) {
         try {
             File file = new File(folder, id + "/" + episode.number + ".times.json");
-            if (!file.isFile()) return Line.guess(text(id, episode.number), episode.seconds);
+            if (!file.isFile()) return Line.guess(spoken(id, episode.number), episode.seconds);
             JSONArray json = new JSONArray(read(file));
             List<Line> lines = new ArrayList<>();
             for (int i = 0; i < json.length(); i++) {
@@ -350,7 +375,8 @@ public final class Library {
         try {
             JSONArray json = new JSONArray();
             for (Chapter c : chapters) {
-                json.put(new JSONObject().put("title", c.title).put("paragraphs", new JSONArray(c.paragraphs)));
+                json.put(new JSONObject().put("title", c.title).put("paragraphs", new JSONArray(c.paragraphs))
+                        .put("skip", c.skip).put("leftOut", new JSONArray(c.leftOut)));
             }
             write(new File(folder, id + "/" + number + ".json"), json.toString());
         } catch (JSONException e) {

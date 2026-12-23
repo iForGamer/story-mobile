@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <TextView android:id="@+id/state" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:textColor="@color/ink" android:textSize="16sp" android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingTop="2dp" android:paddingBottom="10dp" android:text="@string/chapter_note" android:textColor="@color/soft" android:textSize="14sp" />
+
+    <ListView
+        android:id="@+id/text"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/sheet"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:fastScrollEnabled="true"
+        android:paddingVertical="8dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="8dp">
+
+        <Button android:id="@+id/previous" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/previous" />
+        <Button android:id="@+id/skip" style="@style/Second" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+        <Button android:id="@+id/next" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/next" />
+    </LinearLayout>
+</LinearLayout>

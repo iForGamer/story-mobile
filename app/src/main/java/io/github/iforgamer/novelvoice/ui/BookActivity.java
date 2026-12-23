@@ -64,6 +64,8 @@ public class BookActivity extends Activity {
         findViewById(R.id.next).setOnClickListener(v -> choose(5));
         findViewById(R.id.all).setOnClickListener(v -> choose(Integer.MAX_VALUE));
         findViewById(R.id.clear).setOnClickListener(v -> choose(0));
+        findViewById(R.id.preview).setOnClickListener(v -> startActivity(
+                new Intent(this, PreviewActivity.class).putExtra(PreviewActivity.BOOK, book.id)));
         ListView list = findViewById(R.id.episodes);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> tap(book.episodes.get(position)));

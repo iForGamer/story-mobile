@@ -37,4 +37,11 @@
     <string name="position">Position</string>
     <string name="back_15">Back 15 seconds</string>
     <string name="forward_30">Forward 30 seconds</string>
+    <string name="preview">Preview</string>
+    <string name="preview_note">Only chapters with a check mark are read aloud. Tap a chapter to see its text.</string>
+    <string name="chapter_note">Tap a paragraph to leave it out, and again to put it back.</string>
+    <string name="leave_out">Leave out chapter</string>
+    <string name="put_back">Put chapter back</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
 </resources>

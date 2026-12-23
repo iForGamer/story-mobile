@@ -1,0 +1,128 @@
+package io.github.iforgamer.novelvoice.ui;
+
+import android.app.Activity;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.view.MenuItem;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.iforgamer.novelvoice.App;
+import io.github.iforgamer.novelvoice.R;
+import io.github.iforgamer.novelvoice.book.Chapter;
+import io.github.iforgamer.novelvoice.book.Library;
+
+/** The text of one chapter as the voice will read it. A tap leaves a paragraph out. */
+public class ChapterActivity extends Activity {
+    static final String BOOK = "book", EPISODE = "episode", INDEX = "index";
+
+    private Library library;
+    private String id;
+    private int episode, index;
+    private List<Chapter> chapters = new ArrayList<>(); // of this episode
+    private Chapter chapter = new Chapter("", new ArrayList<>());
+    private ListView text;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.activity_chapter);
+        if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
+        library = ((App) getApplication()).library();
+        id = getIntent().getStringExtra(BOOK);
+        text = findViewById(R.id.text);
+        text.setAdapter(adapter);
+        text.setOnItemClickListener((parent, view, i, itemId) -> {
+            int place = i - 1; // the title is the first row
+            if (!chapter.leftOut.remove(place)) chapter.leftOut.add(place);
+            save();
+        });
+        findViewById(R.id.skip).setOnClickListener(v -> {
+            chapter.skip = !chapter.skip;
+            save();
+        });
+        findViewById(R.id.previous).setOnClickListener(v -> move(-1));
+        findViewById(R.id.next).setOnClickListener(v -> move(1));
+        if (!open(getIntent().getIntExtra(EPISODE, 1), getIntent().getIntExtra(INDEX, 0))) finish();
+    }
+
+    /** Opens a chapter. An index of -1 is the last chapter of the episode. */
+    private boolean open(int newEpisode, int newIndex) {
+        try {
+            List<Chapter> found = library.text(id, newEpisode);
+            if (newIndex < 0) newIndex = found.size() - 1;
+            if (newIndex < 0 || newIndex >= found.size()) return false;
+            chapters = found;
+            episode = newEpisode;
+            index = newIndex;
+            chapter = found.get(newIndex);
+            // Kept in the intent, so turning the screen stays on this chapter.
+            getIntent().putExtra(EPISODE, episode).putExtra(INDEX, index);
+            show();
+            return true;
+        } catch (IOException e) { // there is no such episode
+            return false;
+        }
+    }
+
+    private void move(int step) {
+        int wanted = index + step;
+        boolean moved = wanted >= 0 && wanted < chapters.size() ? open(episode, wanted)
+                : open(episode + step, step > 0 ? 0 : -1);
+        if (moved) text.setSelection(0);
+        else Toast.makeText(this, step > 0 ? "This is the last chapter" : "This is the first chapter",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void save() {
+        try {
+            library.leaveOut(id, episode, index, chapter.skip, chapter.leftOut);
+        } catch (IOException e) {
+            Toast.makeText(this, "Your choice couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
+        }
+        show();
+    }
+
+    private void show() {
+        ((TextView) findViewById(R.id.state)).setText("Episode " + episode + ", "
+                + MainActivity.count(chapter.words(), "word") + (chapter.skip ? ", left out" : ""));
+        ((Button) findViewById(R.id.skip)).setText(chapter.skip ? R.string.put_back : R.string.leave_out);
+        adapter.notifyDataSetChanged();
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        finish();
+        return true;
+    }
+
+    private final BaseAdapter adapter = new BaseAdapter() {
+        @Override public int getCount() { return chapter.paragraphs.size() + 1; }
+        @Override public Object getItem(int i) { return i; }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override
+        public View getView(int i, View row, ViewGroup parent) {
+            if (row == null) row = getLayoutInflater().inflate(R.layout.row_line, parent, false);
+            TextView view = (TextView) row;
+            String title = chapter.title.isEmpty() ? "(no title)" : chapter.title;
+            view.setText(i == 0 ? title : chapter.paragraphs.get(i - 1));
+            view.setTypeface(null, i == 0 ? Typeface.BOLD : Typeface.NORMAL);
+            boolean out = chapter.skip || chapter.leftOut.contains(i - 1);
+            view.setTextColor(getColor(out ? R.color.soft : R.color.ink));
+            int flags = view.getPaintFlags();
+            view.setPaintFlags(out ? flags | Paint.STRIKE_THRU_TEXT_FLAG : flags & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            return row;
+        }
+    };
+}

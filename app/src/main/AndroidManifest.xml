@@ -62,6 +62,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".ui.BookActivity" android:parentActivityName=".ui.MainActivity" />
+        <activity android:name=".ui.PreviewActivity" android:label="@string/preview" />
+        <activity android:name=".ui.ChapterActivity" android:label="@string/preview" />
         <activity
             android:name=".ui.VoiceActivity"
             android:label="@string/voice_and_speed"

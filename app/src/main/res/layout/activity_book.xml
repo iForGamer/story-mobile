@@ -24,6 +24,7 @@
         <Button android:id="@+id/next" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/next_five" />
         <Button android:id="@+id/all" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/select_all" />
         <Button android:id="@+id/clear" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear" />
+        <Button android:id="@+id/preview" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/preview" />
     </LinearLayout>
 
     <ListView

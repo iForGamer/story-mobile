@@ -12,6 +12,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import io.github.iforgamer.novelvoice.book.Library.Book;
 import io.github.iforgamer.novelvoice.book.Library.State;
@@ -97,5 +98,32 @@ public class LibraryTest {
         library.listened(id, 1, 20, false);
         assertTrue(library.book(id).episode(1).heard);
         library.listened("gone", 1, 5, false); // deleted while it played
+    }
+
+    @Test public void leavesOutWhatYouChose() throws Exception {
+        List<Chapter> chapters = chapters(2, 8000);
+        chapters.add(new Chapter("Three", new ArrayList<>(List.of("Picture 1", "The story goes on.", "Credits"))));
+        String id = library.add("One", chapters).id;
+        assertEquals(3, library.spoken(id, 1).size());
+        library.leaveOut(id, 1, 0, true, Set.of());
+        library.leaveOut(id, 1, 2, false, Set.of(Chapter.TITLE, 0, 2));
+
+        library = new Library(folder.getRoot()); // it is on the disk
+        List<Chapter> spoken = library.spoken(id, 1);
+        assertEquals(2, spoken.size());
+        assertEquals("Chapter 2", spoken.get(0).title);
+        assertEquals("", spoken.get(1).title);
+        assertEquals(List.of("The story goes on."), spoken.get(1).paragraphs);
+        assertEquals(List.of("The story goes on."), TextSplitter.split(spoken.get(1)));
+
+        List<Chapter> all = library.text(id, 1); // the preview still shows everything
+        assertTrue(all.get(0).skip);
+        assertEquals(3, all.get(2).paragraphs.size());
+        assertEquals(7, all.get(2).words());
+        all.get(2).leftOut.clear();
+        library.leaveOut(id, 1, 2, false, all.get(2).leftOut);
+        assertEquals("Three", library.spoken(id, 1).get(1).title);
+        library.add("One", chapters(5, 8000)); // new chapters keep your choices
+        assertTrue(library.text(id, 1).get(0).skip);
     }
 }

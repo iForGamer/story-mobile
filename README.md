@@ -17,6 +17,10 @@ voice one sentence at a time. A finished file has no such pauses.
 5. The files are in **Music / Novel Voice**, or in the folder you chose with **Folder**.
    Each novel has its own folder there.
 
+**Preview** shows every chapter before you make audio, with its length. Take away the check
+mark of a page that isn't story, such as contents or credits, or open the chapter and tap
+the paragraphs to leave out. Pages with only pictures are left out by themselves.
+
 Tap a finished episode to play it. The text follows the voice, a tap on a paragraph jumps
 there, and it remembers where you stopped. It has a speed setting and a sleep timer, and it
 works with the screen off, with headphone buttons and in the car. The files also play in any

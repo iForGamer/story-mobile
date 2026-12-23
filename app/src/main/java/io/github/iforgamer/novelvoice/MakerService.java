@@ -141,7 +141,7 @@ public class MakerService extends Service {
         File output = File.createTempFile("episode", ".m4a", getCacheDir());
         try (Speaker speaker = new Speaker(this, settings)) {
             EpisodeMaker.Made made = new EpisodeMaker(speaker::save, settings.key(), settings.speed(),
-                    new File(getCacheDir(), "pieces")).make(library.text(id, number), output, progress);
+                    new File(getCacheDir(), "pieces")).make(library.spoken(id, number), output, progress);
             library.saveLines(id, number, made.lines);
             SaveFolder folder = new SaveFolder(this);
             // The new file has the same name, so the old one must go first.

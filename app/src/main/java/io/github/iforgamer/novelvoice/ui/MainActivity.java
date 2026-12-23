@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import io.github.iforgamer.novelvoice.App;
+import io.github.iforgamer.novelvoice.MakerService;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.audio.VoiceSettings;
 import io.github.iforgamer.novelvoice.book.BookException;
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> openBook(books.get(position).id));
         if (state == null) takeSharedFile(getIntent());
+        if (library.waiting() > 0) MakerService.start(this); // it was interrupted
     }
 
     @Override

@@ -70,7 +70,15 @@ public class MakerService extends Service {
                 if (worker == null) stopSelf(startId);
                 return START_NOT_STICKY;
             }
-            startForeground(WORK_ID, notification("Starting", 0));
+            try {
+                startForeground(WORK_ID, notification("Starting", 0));
+            } catch (IllegalStateException e) {
+                // Newer Androids refuse this after a restart in the background. The queue
+                // is saved, and it continues when the app is opened.
+                Log.w(TAG, "Android didn't allow the restart", e);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             if (worker == null) {
                 worker = new Thread(this::work, "maker");
                 worker.start();
@@ -82,6 +90,7 @@ public class MakerService extends Service {
     private void work() {
         PowerManager.WakeLock awake = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NovelVoice:maker");
+        awake.setReferenceCounted(false); // so releasing it after its time limit is no error
         int made = 0, failed = 0;
         String problem = "";
         while (true) {

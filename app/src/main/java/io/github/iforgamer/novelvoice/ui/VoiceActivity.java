@@ -90,7 +90,7 @@ public class VoiceActivity extends Activity {
         all = null;
         findViewById(R.id.test).setEnabled(false);
         TextToSpeech[] mine = new TextToSpeech[1];
-        mine[0] = speech = new TextToSpeech(getApplicationContext(), status -> runOnUiThread(() -> {
+        mine[0] = speech = new TextToSpeech(getApplicationContext(), status -> engines.post(() -> { // later, because "mine" is still empty now
             if (isDestroyed() || speech != mine[0]) return; // another one was chosen meanwhile
             showEngines();
             showVoices();
@@ -180,7 +180,11 @@ public class VoiceActivity extends Activity {
 
     private void test() {
         tell("");
-        Speaker.apply(speech, settings, all);
-        speech.speak(getString(R.string.sample), TextToSpeech.QUEUE_FLUSH, null, "sample");
+        TextToSpeech speech = this.speech;
+        Set<Voice> all = this.all;
+        new Thread(() -> {
+            Speaker.apply(speech, settings, all);
+            speech.speak(getString(R.string.sample), TextToSpeech.QUEUE_FLUSH, null, "sample");
+        }, "sample").start();
     }
 }

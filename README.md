@@ -59,4 +59,5 @@ a crash or a restart it continues with the next piece.
 ## Tests
 
 `app/src/androidTest` runs on an emulator, not on your own phone, because it empties the
-list of novels. It has its own voice app that "speaks" tones. See `TestRunner`.
+list of novels. It has its own voice app that "speaks" tones. See `TestRunner`. The tests of
+the reader, the library and the episode maker passed on a computer. `AppTest` has not run yet.

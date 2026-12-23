@@ -8,6 +8,7 @@ import android.speech.tts.Voice;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -51,12 +52,20 @@ public final class Speaker implements AutoCloseable {
         }
     }
 
-    /** Sets the voice, speed and pitch. */
+    /** Sets the voice, speed and pitch. It can be slow: don't use it on the main thread. */
     public static void apply(TextToSpeech speech, VoiceSettings settings, Set<Voice> voices) {
+        boolean found = false;
         if (!settings.voice().isEmpty() && voices != null) {
             for (Voice voice : voices) {
-                if (voice.getName().equals(settings.voice())) speech.setVoice(voice);
+                if (voice.getName().equals(settings.voice())) {
+                    found = speech.setVoice(voice) == TextToSpeech.SUCCESS;
+                }
             }
+        }
+        // Android starts with the phone's language. The books are in English.
+        Voice now = found ? null : speech.getVoice();
+        if (!found && (now == null || !now.getLocale().getLanguage().equals("en"))) {
+            speech.setLanguage(Locale.US);
         }
         speech.setSpeechRate(settings.speed() / 100f);
         speech.setPitch(settings.pitch() / 100f);

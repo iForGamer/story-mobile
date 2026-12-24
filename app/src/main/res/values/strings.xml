@@ -67,4 +67,7 @@
     <string name="delete_short">Delete</string>
     <string name="cancel_episode">Cancel episode</string>
     <string name="keep">Keep</string>
+    <string name="several_books">This zip has several books. Are they volumes of one story? Then join them, and they play one after the other. Or tap one book to add only that one.</string>
+    <string name="join_books">Join into one novel</string>
+    <string name="each_book">Add all as separate novels</string>
 </resources>

@@ -19,10 +19,11 @@ import io.github.iforgamer.novelvoice.book.Library;
 
 /** The novels inside a backup, each in its own box. */
 public class ChooseActivity extends Activity {
-    static final String KEY = "key", TITLE = "title";
-    private static final String KEYS = "keys", TITLES = "titles", CHAPTERS = "chapters";
+    /** The answer: one or more novels. */
+    public static final String KEYS = "keys", TITLES = "titles";
+    private static final String CHAPTERS = "chapters", JOIN_KEY = "join key", JOIN_TITLE = "join title";
 
-    static Intent with(Context context, List<BookFile.Found> novels) {
+    public static Intent with(Context context, List<BookFile.Found> novels) {
         String[] keys = new String[novels.size()], titles = new String[novels.size()];
         int[] chapters = new int[novels.size()];
         for (int i = 0; i < keys.length; i++) {
@@ -30,7 +31,9 @@ public class ChooseActivity extends Activity {
             titles[i] = novels.get(i).title;
             chapters[i] = novels.get(i).chapters;
         }
+        BookFile.Found join = BookFile.join(novels);
         return new Intent(context, ChooseActivity.class)
+                .putExtra(JOIN_KEY, join == null ? null : join.key).putExtra(JOIN_TITLE, join == null ? null : join.title)
                 .putExtra(KEYS, keys).putExtra(TITLES, titles).putExtra(CHAPTERS, chapters);
     }
 
@@ -50,6 +53,14 @@ public class ChooseActivity extends Activity {
                     + (book == null ? "" : more > 0 ? ", " + more + " new" : ", already added");
         }
         ListView list = findViewById(R.id.choices);
+        String join = getIntent().getStringExtra(JOIN_KEY);
+        if (join != null) { // a zip with several EPUBs
+            View all = getLayoutInflater().inflate(R.layout.header_choices, list, false);
+            String title = getIntent().getStringExtra(JOIN_TITLE);
+            all.findViewById(R.id.join).setOnClickListener(v -> answer(new String[]{join}, new String[]{title}));
+            all.findViewById(R.id.each).setOnClickListener(v -> answer(keys, titles));
+            list.addHeaderView(all, null, false);
+        }
         list.setAdapter(new BaseAdapter() {
             @Override public int getCount() { return keys.length; }
             @Override public Object getItem(int i) { return titles[i]; }
@@ -64,8 +75,13 @@ public class ChooseActivity extends Activity {
             }
         });
         list.setOnItemClickListener((parent, view, i, id) -> {
-            setResult(RESULT_OK, new Intent().putExtra(KEY, keys[i]).putExtra(TITLE, titles[i]));
-            finish();
+            int at = i - list.getHeaderViewsCount();
+            if (at >= 0) answer(new String[]{keys[at]}, new String[]{titles[at]});
         });
+    }
+
+    private void answer(String[] keys, String[] titles) {
+        setResult(RESULT_OK, new Intent().putExtra(KEYS, keys).putExtra(TITLES, titles));
+        finish();
     }
 }

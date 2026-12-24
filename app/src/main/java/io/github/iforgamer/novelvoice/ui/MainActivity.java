@@ -151,8 +151,11 @@ public class MainActivity extends Activity {
         if (result != RESULT_OK || data == null) return;
         if (request == PICK_FILE) read(data.getData());
         if (request == PICK_NOVEL) {
-            add(opened(), new BookFile.Found(data.getStringExtra(ChooseActivity.KEY),
-                    data.getStringExtra(ChooseActivity.TITLE), 0));
+            String[] keys = data.getStringArrayExtra(ChooseActivity.KEYS);
+            String[] titles = data.getStringArrayExtra(ChooseActivity.TITLES);
+            List<BookFile.Found> chosen = new ArrayList<>();
+            for (int i = 0; i < keys.length; i++) chosen.add(new BookFile.Found(keys[i], titles[i], 0));
+            add(opened(), chosen);
         }
         if (request == PICK_FOLDER) {
             try {
@@ -209,7 +212,7 @@ public class MainActivity extends Activity {
             }
             List<BookFile.Found> found = new BookFile(copy).contents();
             return () -> {
-                if (found.size() == 1) add(copy, found.get(0));
+                if (found.size() == 1) add(copy, found);
                 else choose(found);
             };
         });
@@ -223,11 +226,17 @@ public class MainActivity extends Activity {
         startActivityForResult(ChooseActivity.with(this, found), PICK_NOVEL);
     }
 
-    private void add(File file, BookFile.Found novel) {
+    private void add(File file, List<BookFile.Found> novels) {
         inBackground(() -> {
-            Library.Book book = library.add(novel.title, new BookFile(file).read(novel, getCacheDir()));
+            Library.Book[] last = new Library.Book[1];
+            for (BookFile.Found novel : novels) {
+                last[0] = library.add(novel.title, new BookFile(file).read(novel, getCacheDir()));
+            }
             file.delete();
-            return () -> openBook(book.id);
+            return () -> {
+                if (novels.size() == 1) openBook(last[0].id);
+                else show();
+            };
         });
     }
 

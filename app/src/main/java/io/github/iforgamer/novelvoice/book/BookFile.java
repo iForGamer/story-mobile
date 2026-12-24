@@ -20,9 +20,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -30,13 +35,17 @@ import java.util.zip.ZipFile;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 /**
- * Reads English novels from a backup made by LNReader, or from an .epub file.
+ * Reads English novels from a backup made by LNReader, an .epub file, or a zip
+ * with several .epub files.
  *
  * A backup is a zip. NovelAndChapters/*.json has the titles and the order, and
  * another zip inside it, novel-files.zip, has one page for each chapter.
  */
 public final class BookFile {
     private static final String EPUB = "epub";
+    private static final String INSIDE = "epub:"; // and its name in the zip
+    /** Every .epub in the zip, one after the other, as one novel. */
+    private static final String JOINED = "epub*";
 
     /** A novel inside a file. */
     public static final class Found {
@@ -60,19 +69,21 @@ public final class BookFile {
     /** Lists the novels. An .epub has one, a backup can have many. */
     public List<Found> contents() throws BookException, IOException {
         List<Found> found = new ArrayList<>();
-        try (ZipFile zip = new ZipFile(file)) {
+        try (ZipFile zip = open(file)) {
             if (zip.getEntry("META-INF/container.xml") != null) {
                 List<Chapter> chapters = new ArrayList<>();
                 found.add(new Found(EPUB, readEpub(zip, chapters), chapters.size()));
                 return found;
             }
+            for (Found epub : epubs(zip)) found.add(epub);
+            if (!found.isEmpty()) return found;
             for (Novel novel : novels(zip)) {
                 if (!novel.chapters.isEmpty()) {
                     found.add(new Found(novel.id, novel.title, novel.chapters.size()));
                 }
             }
         } catch (ZipException e) {
-            throw new BookException("This isn't an LNReader backup or an EPUB.");
+            throw new BookException("This isn't an LNReader backup, an EPUB, or a zip with EPUBs.");
         }
         if (found.isEmpty()) {
             throw new BookException("There are no downloaded chapters in this file. In LNReader, "
@@ -86,14 +97,125 @@ public final class BookFile {
     /** Reads one novel. Big zips inside the backup are unpacked into the folder. */
     public List<Chapter> read(Found novel, File folder) throws BookException, IOException {
         List<Chapter> chapters = new ArrayList<>();
-        try (ZipFile zip = new ZipFile(file)) {
+        try (ZipFile zip = open(file)) {
             if (novel.key.equals(EPUB)) readEpub(zip, chapters);
+            else if (novel.key.equals(JOINED)) return joined(zip, folder);
+            else if (novel.key.startsWith(INSIDE)) return inside(zip, novel.key, folder);
             else readBackup(zip, novel.key, folder, chapters);
         }
         if (chapters.isEmpty()) throw new BookException("No English chapters were found "
                 + "in this file. A Chinese novel must be translated on the computer first.");
         Cleaner.removeNotes(chapters);
         return ChapterFinder.cutLong(chapters);
+    }
+
+    private static ZipFile open(File file) throws IOException {
+        try {
+            return new ZipFile(file);
+        } catch (ZipException | IllegalArgumentException e) { // names in an old alphabet
+            return new ZipFile(file, StandardCharsets.ISO_8859_1);
+        }
+    }
+
+    // --- a zip with several EPUBs -------------------------------------------
+
+    private interface Use<T> {
+        T with(File epub) throws BookException, IOException;
+    }
+
+    private static <T> T unpacked(ZipFile zip, String name, File folder, Use<T> use)
+            throws BookException, IOException {
+        ZipEntry entry = zip.getEntry(name);
+        if (entry == null) throw new BookException("This EPUB isn't in the file any more.");
+        File epub = File.createTempFile("inside", ".epub", folder);
+        try {
+            try (InputStream in = zip.getInputStream(entry); OutputStream out = new FileOutputStream(epub)) {
+                copy(in, out);
+            }
+            return use.with(epub);
+        } finally {
+            epub.delete();
+        }
+    }
+
+    private List<Found> epubs(ZipFile zip) {
+        List<String> names = new ArrayList<>();
+        for (ZipEntry entry : Collections.list(zip.entries())) {
+            String name = entry.getName();
+            // A Mac adds small files with the same ending: ._Volume 1.epub
+            if (!entry.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith(".epub")
+                    && !fileName(name).startsWith(".")) names.add(name);
+        }
+        names.sort(Comparator.comparing(BookFile::sortable)); // Volume 2 before Volume 10
+        List<Found> found = new ArrayList<>();
+        Set<String> titles = new HashSet<>(), twice = new HashSet<>();
+        for (String name : names) {
+            try {
+                Found book = unpacked(zip, name, file.getParentFile(), epub -> new BookFile(epub).contents().get(0));
+                if (book.chapters == 0) continue;
+                found.add(new Found(INSIDE + name, book.title, book.chapters));
+                if (!titles.add(book.title)) twice.add(book.title);
+            } catch (BookException | IOException e) {
+                // One damaged book must not hide the others.
+            }
+        }
+        for (int i = 0; i < found.size(); i++) { // some series give every volume the same title
+            Found f = found.get(i);
+            if (twice.contains(f.title) || f.title.equals("Novel")) {
+                found.set(i, new Found(f.key, fileName(f.key.substring(INSIDE.length())).replaceAll("(?i)\\.epub$", ""), f.chapters));
+            }
+        }
+        return found;
+    }
+
+    private static List<Chapter> inside(ZipFile zip, String key, File folder) throws BookException, IOException {
+        return unpacked(zip, key.substring(INSIDE.length()), folder,
+                epub -> new BookFile(epub).read(new Found(EPUB, "", 0), folder));
+    }
+
+    private List<Chapter> joined(ZipFile zip, File folder) throws BookException, IOException {
+        List<Chapter> all = new ArrayList<>();
+        for (Found book : epubs(zip)) {
+            List<Chapter> chapters = inside(zip, book.key, folder);
+            Chapter first = chapters.get(0); // say which volume begins
+            String title = first.title.isEmpty() || Cleaner.same(first.title, book.title) ? book.title
+                    : book.title + ", " + first.title;
+            chapters.set(0, new Chapter(title, first.paragraphs));
+            all.addAll(chapters);
+        }
+        return all;
+    }
+
+    /** All EPUBs of a zip as one novel, or null when they aren't several EPUBs. */
+    public static Found join(List<Found> books) {
+        if (books.size() < 2) return null;
+        String title = books.get(0).title;
+        int chapters = 0;
+        for (Found f : books) {
+            if (!f.key.startsWith(INSIDE)) return null;
+            int same = 0;
+            while (same < Math.min(title.length(), f.title.length()) && title.charAt(same) == f.title.charAt(same)) same++;
+            title = title.substring(0, same);
+            chapters += f.chapters;
+        }
+        // "The Fox, Volume " is the same in all of them. Keep "The Fox".
+        title = title.replaceAll("(?i)[\\s\\W_]*(?:\\b(?:volume|vol|v|book|part))?[\\s\\W_\\d]*$", "").trim();
+        if (title.length() < 3) title = books.get(0).title + " and more";
+        return new Found(JOINED, title, chapters);
+    }
+
+    private static String fileName(String path) {
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /** Makes numbers equally long, so the alphabet sorts them the right way. */
+    private static String sortable(String name) {
+        Matcher number = Pattern.compile("\\d+").matcher(name.toLowerCase(Locale.ROOT));
+        StringBuffer result = new StringBuffer();
+        while (number.find()) {
+            number.appendReplacement(result, ("0000000000" + number.group()).substring(Math.min(10, number.group().length())));
+        }
+        return number.appendTail(result).toString();
     }
 
     // --- LNReader backup ---------------------------------------------------

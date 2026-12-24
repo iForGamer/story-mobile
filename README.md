@@ -46,6 +46,9 @@ Some books put a whole part, or everything, in one page. The app cuts it at the 
 the table of contents, at lines such as "Chapter 5", or at headings. What is still much
 longer than an episode is cut by size.
 
+A zip with several EPUBs works too: join them into one novel, for the volumes of a series,
+or add them one by one.
+
 A newer backup of the same novel adds only the new chapters.
 
 Phones end long work to save battery. The first time you make audio, the app asks to go on

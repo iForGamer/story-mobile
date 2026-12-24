@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 
 import io.github.iforgamer.novelvoice.audio.VoiceSettings;
+import io.github.iforgamer.novelvoice.book.BookFile;
 import io.github.iforgamer.novelvoice.book.Chapter;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.State;
@@ -37,6 +38,7 @@ import io.github.iforgamer.novelvoice.player.PlayerMemory;
 import io.github.iforgamer.novelvoice.ui.BackgroundActivity;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
 import io.github.iforgamer.novelvoice.ui.ChapterActivity;
+import io.github.iforgamer.novelvoice.ui.ChooseActivity;
 import io.github.iforgamer.novelvoice.ui.FixesActivity;
 import io.github.iforgamer.novelvoice.ui.MainActivity;
 import io.github.iforgamer.novelvoice.ui.PlayerActivity;
@@ -279,6 +281,25 @@ public class AppTest {
         assertEquals(0, PlayerMemory.goBack(now - 60_000, now));
         assertEquals(20_000, PlayerMemory.goBack(now - 3 * 3_600_000, now));
         picture("continue");
+    }
+
+    @Test public void choosesFromAZipWithSeveralEpubs() throws Exception {
+        List<BookFile.Found> books = List.of(new BookFile.Found("epub:1", "Fox, Volume 1", 5),
+                new BookFile.Found("epub:2", "Fox, Volume 2", 7));
+        for (int button : new int[]{R.id.join, R.id.each, 0}) {
+            Activity screen = phone.startActivitySync(ChooseActivity.with(app, books)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            ListView list = screen.findViewById(R.id.choices);
+            assertEquals(3, list.getCount());
+            if (button == R.id.join) picture("choose");
+            if (button == 0) tap(screen, R.id.choices, 2);
+            else click(screen, button);
+            java.lang.reflect.Field data = Activity.class.getDeclaredField("mResultData");
+            data.setAccessible(true);
+            String[] titles = ((Intent) data.get(screen)).getStringArrayExtra(ChooseActivity.TITLES);
+            assertEquals(button == R.id.join ? List.of("Fox") : button == 0 ? List.of("Fox, Volume 2")
+                    : List.of("Fox, Volume 1", "Fox, Volume 2"), List.of(titles));
+        }
     }
 
     @Test public void deletesAndCancels() throws Exception {

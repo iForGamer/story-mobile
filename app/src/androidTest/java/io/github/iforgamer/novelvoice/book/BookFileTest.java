@@ -182,6 +182,45 @@ public class BookFileTest {
                 fixes.say("Xu Yicheng's friend, SHOO? xu. Xuan has $5"));
     }
 
+    private File zipOf(Map<String, File> epubs) throws Exception {
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        for (Map.Entry<String, File> e : epubs.entrySet()) files.put(e.getKey(), java.nio.file.Files.readAllBytes(e.getValue().toPath()));
+        files.put("__MACOSX/._Vol 1.epub", new byte[]{1, 2});
+        files.put("read me.txt", new byte[]{1});
+        files.put("damaged.epub", new byte[]{1, 2, 3});
+        File zip = folder.newFile();
+        java.nio.file.Files.write(zip.toPath(), Samples.zip(files));
+        return zip;
+    }
+
+    @Test public void readsAZipWithSeveralEpubs() throws Exception {
+        File epub = Samples.parts(folder.newFile()); // each one has the title "Parts" and 5 chapters
+        Map<String, File> epubs = new LinkedHashMap<>();
+        epubs.put("My series/Fox Vol 10.epub", epub);
+        epubs.put("My series/Fox Vol 2.EPUB", epub);
+        epubs.put("My series/Fox Vol 1.epub", epub);
+        BookFile file = new BookFile(zipOf(epubs));
+        List<BookFile.Found> found = file.contents();
+        List<String> titles = new ArrayList<>();
+        for (BookFile.Found f : found) titles.add(f.title);
+        assertEquals(List.of("Fox Vol 1", "Fox Vol 2", "Fox Vol 10"), titles);
+        assertEquals(5, file.read(found.get(1), folder.getRoot()).size());
+
+        BookFile.Found all = BookFile.join(found);
+        assertEquals("Fox", all.title);
+        List<Chapter> chapters = file.read(all, folder.getRoot());
+        assertEquals(15, chapters.size());
+        assertEquals("Fox Vol 2, The Fox", chapters.get(5).title);
+        assertEquals("The Crow", chapters.get(6).title);
+        for (File left : folder.getRoot().listFiles()) assertTrue(left.getName(), !left.getName().startsWith("inside"));
+
+        assertEquals(null, BookFile.join(found.subList(0, 1)));
+        assertEquals("Rain and more", BookFile.join(List.of(new BookFile.Found("epub:a", "Rain", 1),
+                new BookFile.Found("epub:b", "Snow", 1))).title);
+        assertEquals("Re:Zero", BookFile.join(List.of(new BookFile.Found("epub:a", "Re:Zero, Vol. 1", 1),
+                new BookFile.Found("epub:b", "Re:Zero, Vol. 12", 1))).title);
+    }
+
     @Test public void theSearchQuestion() {
         String link = FindPrompt.write(" 【和白月光在一起后】 https://b23.tv/abc ");
         assertTrue(link.contains("和白月光在一起后") && link.contains("Open it if you can"));

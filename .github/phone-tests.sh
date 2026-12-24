@@ -23,7 +23,14 @@ echo "--- Ending the app in the middle of its work"
 state() { adb shell "cat /data/data/$APP/files/books/*/book.json" | tr ',{' '\n\n' | grep -E '"(state|percent)"' | tr -d '\n'; }
 adb root; sleep 5; adb wait-for-device
 adb shell dumpsys deviceidle whitelist +$APP
-timeout 60 adb shell am instrument -w -e prepare 1 $APP.test/$APP.TestRunner
+for i in 1 2 3; do
+  adb logcat -c || true
+  timeout 60 adb shell am instrument -w -e prepare 1 $APP.test/$APP.TestRunner | tee phone/prepare.txt || true
+  grep -q "crashed" phone/prepare.txt || break
+  echo "The preparation crashed:"
+  adb logcat -d | grep -E "AndroidRuntime|FATAL|ActivityManager.*(novelvoice|rash|Kill)" | head -40
+  sleep 5
+done
 timeout 60 adb shell am start -n $APP/.ui.MainActivity
 sleep 12
 adb shell input keyevent KEYCODE_HOME; adb shell input keyevent KEYCODE_SLEEP

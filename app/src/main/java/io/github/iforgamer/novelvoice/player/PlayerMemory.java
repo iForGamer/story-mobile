@@ -28,6 +28,24 @@ public final class PlayerMemory {
         saved.edit().putBoolean("deletes heard", on).apply();
     }
 
+    /** The size of the text to read along, in sp. */
+    public int textSize() {
+        return saved.getInt("text size", 18);
+    }
+
+    public void setTextSize(int size) {
+        saved.edit().putInt("text size", size).apply();
+    }
+
+    /** The colors of the player: 0 is like the phone, 1 is light, 2 is dark. */
+    public int colors() {
+        return saved.getInt("colors", 0);
+    }
+
+    public void setColors(int colors) {
+        saved.edit().putInt("colors", colors).apply();
+    }
+
     /** Null when nothing was played yet. */
     public String lastBook() {
         return saved.getString("book", null);

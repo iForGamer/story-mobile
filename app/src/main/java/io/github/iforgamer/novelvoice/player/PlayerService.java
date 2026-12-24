@@ -48,6 +48,7 @@ public class PlayerService extends Service {
     /** So the play button of the headphones or the car still works after a stop on the way. */
     private static final int KEEP_PAUSED = 20 * 60_000;
     public static final int BACK_MS = -15_000, FORWARD_MS = 30_000;
+    private static final int FAR = 60_000;
     /** For the sleep timer: stop when this episode ends. */
     public static final int END_OF_EPISODE = -1;
 
@@ -101,6 +102,12 @@ public class PlayerService extends Service {
     public static void forget(Context context, String id, List<Integer> numbers) {
         PlayerMemory memory = new PlayerMemory(context);
         if (!id.equals(memory.lastBook()) || !numbers.contains(memory.lastEpisode())) return;
+        context.startService(new Intent(context, PlayerService.class).setAction(FORGET));
+    }
+
+    /** Closes the player and saves the position, for example before a backup comes back. */
+    public static void close(Context context) {
+        if (new PlayerMemory(context).lastBook() == null) return;
         context.startService(new Intent(context, PlayerService.class).setAction(FORGET));
     }
 
@@ -270,6 +277,7 @@ public class PlayerService extends Service {
     }
 
     public void pause() {
+        if (wanted && ready) rememberPlace(false); // but not for a short direction in the car
         resumeLater = false;
         halt();
         audio.abandonAudioFocusRequest(focus);
@@ -286,6 +294,7 @@ public class PlayerService extends Service {
 
     public void seek(int position) {
         int to = Math.max(0, Math.min(duration(), position));
+        if (Math.abs(to - position()) > FAR) rememberPlace(false); // a wrong tap must not lose your place
         startAt = to;
         if (ready) media.seekTo(to, MediaPlayer.SEEK_CLOSEST);
         savePosition(to);
@@ -294,6 +303,16 @@ public class PlayerService extends Service {
 
     public void skip(int by) {
         if (episode != null) seek(position() + by);
+    }
+
+    /** Saves this moment as a bookmark, or in the list of places where you stopped. */
+    public void rememberPlace(boolean bookmark) {
+        if (episode == null || !bookmark && position() < 5000) return;
+        try {
+            library.addPlace(book.id, episode.number, position() / 1000, bookmark, System.currentTimeMillis());
+        } catch (IOException e) {
+            Log.w(TAG, "Could not save the place", e);
+        }
     }
 
     public float speed() {

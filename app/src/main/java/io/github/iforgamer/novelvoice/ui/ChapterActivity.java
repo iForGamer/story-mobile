@@ -27,7 +27,7 @@ import io.github.iforgamer.novelvoice.book.Library;
 
 /** The text of one chapter as the voice will read it. A tap leaves a paragraph out. */
 public class ChapterActivity extends Activity {
-    static final String BOOK = "book", EPISODE = "episode", INDEX = "index";
+    static final String BOOK = "book", EPISODE = "episode", INDEX = "index", PARAGRAPH = "paragraph";
 
     private Library library;
     private String id;
@@ -71,6 +71,7 @@ public class ChapterActivity extends Activity {
         findViewById(R.id.previous).setOnClickListener(v -> move(-1));
         findViewById(R.id.next).setOnClickListener(v -> move(1));
         if (!open(getIntent().getIntExtra(EPISODE, 1), getIntent().getIntExtra(INDEX, 0))) finish();
+        else if (state == null) text.setSelection(getIntent().getIntExtra(PARAGRAPH, Chapter.TITLE) + 1);
     }
 
     @Override

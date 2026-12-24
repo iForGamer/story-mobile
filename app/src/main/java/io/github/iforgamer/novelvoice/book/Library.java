@@ -4,20 +4,30 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 /**
  * The novels and their episodes, saved as files:
@@ -25,6 +35,7 @@ import java.util.TreeSet;
  *   books/ID/book.json   the title, and the state of every episode
  *   books/ID/7.json      the text of episode 7, and what to leave out of it
  *   books/ID/fixes.json  how words are said, and lines to leave out everywhere
+ *   books/ID/places.json bookmarks, and where you stopped
  *   books/ID/7.times.json  when the voice reads each paragraph of it
  *
  * The screens and the background work use the same object, so every method is
@@ -84,6 +95,7 @@ public final class Library {
 
     /** About 30 minutes, measured with Andrew at normal speed. */
     static final int EPISODE_CHARS = 31_500;
+    private static final int MOST_STOPS = 10;
 
     private final File folder;
 
@@ -236,6 +248,205 @@ public final class Library {
         }
     }
 
+    // --- bookmarks and places --------------------------------------------------------
+
+    /** The newest first. */
+    public synchronized List<Place> places(String id) {
+        List<Place> places = new ArrayList<>();
+        File file = new File(folder, id + "/places.json");
+        if (!file.isFile()) return places;
+        try {
+            JSONArray json = new JSONArray(read(file));
+            for (int i = 0; i < json.length(); i++) {
+                JSONObject item = json.getJSONObject(i);
+                places.add(new Place(item.getInt("episode"), item.getInt("second"), item.optString("text"),
+                        item.optLong("time"), item.optBoolean("bookmark")));
+            }
+        } catch (JSONException | IOException e) {
+            // Damaged: the novel still works without them.
+        }
+        return places;
+    }
+
+    /** Saves a bookmark, or a place where you stopped. Of those only the last ones stay. */
+    public synchronized void addPlace(String id, int number, int second, boolean bookmark, long now) throws IOException {
+        Book book = load(id);
+        Episode episode = book == null ? null : book.episode(number);
+        if (episode == null) return;
+        List<Line> lines = lines(id, episode);
+        String text = lines.isEmpty() ? "" : lines.get(Line.at(lines, second)).text;
+        Place place = new Place(number, second, text.substring(0, Math.min(200, text.length())), now, bookmark);
+        List<Place> places = places(id);
+        places.removeIf(place::near);
+        places.add(0, place);
+        int stops = 0;
+        for (int i = 0; i < places.size(); i++) {
+            if (!places.get(i).bookmark && ++stops > MOST_STOPS) places.remove(i--);
+        }
+        savePlaces(id, places);
+    }
+
+    public synchronized void removePlace(String id, Place place) throws IOException {
+        List<Place> places = places(id);
+        places.removeIf(p -> p.bookmark == place.bookmark && p.time == place.time
+                && p.episode == place.episode && p.second == place.second);
+        savePlaces(id, places);
+    }
+
+    private void savePlaces(String id, List<Place> places) throws IOException {
+        try {
+            JSONArray json = new JSONArray();
+            for (Place p : places) {
+                json.put(new JSONObject().put("episode", p.episode).put("second", p.second).put("text", p.text)
+                        .put("time", p.time).put("bookmark", p.bookmark));
+            }
+            write(new File(folder, id + "/places.json"), json.toString());
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    // --- search ------------------------------------------------------------------------
+
+    /** Text that was found. `second` is -1 when the episode has no audio. */
+    public static final class Hit {
+        public final int episode, second, chapter, paragraph;
+        public final String text;
+
+        Hit(int episode, int second, int chapter, int paragraph, String text) {
+            this.episode = episode;
+            this.second = second;
+            this.chapter = chapter;
+            this.paragraph = paragraph;
+            this.text = text;
+        }
+    }
+
+    /** Small and big letters, and the kinds of quotation marks, are the same. */
+    public static String simple(String text) {
+        return text.replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"').toLowerCase(Locale.ROOT);
+    }
+
+    /** Finds text in one episode. One at a time, so the screens don't wait for a long search. */
+    public synchronized List<Hit> search(String id, Episode episode, String wanted) {
+        List<Hit> hits = new ArrayList<>();
+        String query = simple(wanted.trim());
+        if (query.isEmpty()) return hits;
+        if (!episode.audio.isEmpty()) {
+            for (Line line : lines(id, episode)) {
+                if (simple(line.text).contains(query)) hits.add(new Hit(episode.number, (int) line.start, 0, 0, line.text));
+            }
+            return hits;
+        }
+        try {
+            List<Chapter> chapters = text(id, episode.number);
+            for (int c = 0; c < chapters.size(); c++) {
+                Chapter chapter = chapters.get(c);
+                if (simple(chapter.title).contains(query)) {
+                    hits.add(new Hit(episode.number, -1, c, Chapter.TITLE, chapter.title));
+                }
+                for (int p = 0; p < chapter.paragraphs.size(); p++) {
+                    String text = chapter.paragraphs.get(p);
+                    if (simple(text).contains(query)) hits.add(new Hit(episode.number, -1, c, p, text));
+                }
+            }
+        } catch (IOException e) {
+            // One damaged episode must not end the search.
+        }
+        return hits;
+    }
+
+    // --- backup --------------------------------------------------------------------------
+
+    private static final Pattern IN_BACKUP = Pattern.compile(
+            "books/([0-9a-f]{16})/(?:book|fixes|places|\\d+|\\d+\\.times)\\.json");
+
+    /** Writes every novel, without the audio. */
+    public synchronized void backup(ZipOutputStream zip) throws IOException {
+        for (Book book : books()) {
+            File[] files = new File(folder, book.id).listFiles();
+            if (files == null) continue;
+            for (File file : files) {
+                String name = "books/" + book.id + "/" + file.getName();
+                if (!IN_BACKUP.matcher(name).matches()) continue;
+                zip.putNextEntry(new ZipEntry(name));
+                zip.write(Files.readAllBytes(file.toPath()));
+                zip.closeEntry();
+            }
+        }
+    }
+
+    public interface Audio {
+        /** Returns an address that can be played on this phone, or "". */
+        String find(String novel, Episode episode);
+    }
+
+    /**
+     * Brings back the novels of a backup. A novel that is here too is replaced, but
+     * audio that is here stays. Returns how many novels came back.
+     */
+    public synchronized int restore(ZipFile zip, Audio audio) throws IOException {
+        Map<String, List<ZipEntry>> found = new TreeMap<>();
+        for (ZipEntry entry : Collections.list(zip.entries())) {
+            Matcher name = IN_BACKUP.matcher(entry.getName()); // nothing else, and nothing outside our folder
+            if (name.matches()) found.computeIfAbsent(name.group(1), id -> new ArrayList<>()).add(entry);
+        }
+        int count = 0;
+        for (Map.Entry<String, List<ZipEntry>> novel : found.entrySet()) {
+            String id = novel.getKey();
+            Book old = load(id);
+            Set<Integer> mine = new TreeSet<>(); // episodes with audio here, whose times fit that audio
+            if (old != null) for (Episode e : old.episodes) if (!e.audio.isEmpty()) mine.add(e.number);
+            novel.getValue().sort(Comparator.comparing(e -> e.getName().endsWith("/book.json"))); // that one last
+            for (ZipEntry entry : novel.getValue()) {
+                String file = entry.getName().substring(entry.getName().lastIndexOf('/') + 1);
+                if (file.endsWith(".times.json") && mine.contains(Integer.parseInt(file.replace(".times.json", "")))) continue;
+                try (InputStream in = zip.getInputStream(entry)) {
+                    ByteArrayOutputStream text = new ByteArrayOutputStream();
+                    BookFile.copy(in, text);
+                    write(new File(folder, id + "/" + file), text.toString("UTF-8"));
+                }
+            }
+            Book book = load(id);
+            if (book == null) continue;
+            for (Episode e : book.episodes) {
+                Episode here = old == null ? null : old.episode(e.number);
+                if (here != null && !here.audio.isEmpty()) {
+                    e.audio = here.audio;
+                    e.seconds = here.seconds;
+                    e.loud = here.loud;
+                } else {
+                    e.audio = audio.find(book.title, e);
+                }
+                e.state = e.audio.isEmpty() ? State.NEW : State.DONE;
+                e.percent = 0;
+                e.error = "";
+            }
+            save(book);
+            count++;
+        }
+        return count;
+    }
+
+    /** Looks again for audio of episodes that have none. Returns how many were found. */
+    public synchronized int findAudio(Audio audio) throws IOException {
+        int found = 0;
+        for (Book book : books()) {
+            boolean changed = false;
+            for (Episode e : book.episodes) {
+                // Only what was made once: its length is known.
+                if (!e.audio.isEmpty() || e.seconds == 0 || busy(e)) continue;
+                e.audio = audio.find(book.title, e);
+                if (e.audio.isEmpty()) continue;
+                e.state = State.DONE;
+                changed = true;
+                found++;
+            }
+            if (changed) save(book);
+        }
+        return found;
+    }
+
     /**
      * Forgets the audio of an episode, and returns the address of the file to
      * delete. Empty when there is nothing to delete.
@@ -248,7 +459,7 @@ public final class Library {
         episode.audio = "";
         episode.state = State.NEW;
         episode.percent = 0;
-        episode.position = 0;
+        if (episode.heard) episode.position = 0; // or else you can go on when it is made again
         save(book);
         return audio;
     }

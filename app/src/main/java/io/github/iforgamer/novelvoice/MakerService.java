@@ -176,14 +176,15 @@ public class MakerService extends Service {
                 folder.delete(Uri.parse(job.episode.audio));
                 change(id, number, e -> e.audio = "");
             }
-            Uri audio = folder.save(output, job.book.title, String.format(Locale.ROOT, "%03d - %s.m4a",
-                    number, job.episode.chapters().replace('–', '-')));
+            Uri audio = folder.save(output, job.book.title, String.format(Locale.ROOT, "%s%s.m4a",
+                    SaveFolder.start(number), job.episode.chapters().replace('–', '-')));
             try {
                 change(id, number, e -> {
                     e.state = Library.State.DONE;
                     e.percent = 100;
+                    // Another voice or speed changes the length, so your place moves with it.
+                    e.position = e.seconds == 0 ? 0 : (int) ((long) e.position * made.seconds / e.seconds);
                     e.seconds = made.seconds;
-                    e.position = 0;
                     e.heard = false;
                     e.loud = true;
                     e.audio = audio.toString();

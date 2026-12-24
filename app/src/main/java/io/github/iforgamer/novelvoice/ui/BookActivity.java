@@ -204,6 +204,8 @@ public class BookActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, R.string.search, 0, R.string.search).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        menu.add(0, R.string.places, 0, R.string.places).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
         menu.add(0, R.string.fixes, 0, R.string.fixes);
         menu.add(0, R.string.delete_heard, 1, R.string.delete_heard);
         menu.add(0, R.string.always_delete, 2, R.string.always_delete).setCheckable(true);
@@ -258,6 +260,14 @@ public class BookActivity extends Activity {
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.string.search) {
+            startActivity(new Intent(this, SearchActivity.class).putExtra(SearchActivity.BOOK, book.id));
+            return true;
+        }
+        if (item.getItemId() == R.string.places) {
+            startActivity(new Intent(this, PlacesActivity.class).putExtra(PlacesActivity.BOOK, book.id));
+            return true;
+        }
         if (item.getItemId() == R.string.fixes) {
             startActivity(new Intent(this, FixesActivity.class).putExtra(FixesActivity.BOOK, book.id));
             return true;
@@ -294,7 +304,7 @@ public class BookActivity extends Activity {
                 if (e.position > 5) return minutes(e.seconds - e.position) + " left";
                 return minutes(e.seconds) + (e.heard ? ", heard" : ", tap to play");
             case FAILED: return e.error;
-            default: return e.heard ? "Heard, audio deleted" : "Not made yet";
+            default: return e.heard ? "Heard, audio deleted" : e.position > 5 ? "No audio, you stopped at " + MainActivity.time(e.position) : "Not made yet";
         }
     }
 

@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.MediaStore;
@@ -19,8 +20,10 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Locale;
 
 import io.github.iforgamer.novelvoice.book.BookFile;
+import io.github.iforgamer.novelvoice.book.Library;
 
 /**
  * Where the finished files go: the folder the user chose, or else Music / Novel
@@ -79,6 +82,54 @@ public final class SaveFolder {
         }
     }
 
+    /** The start of an episode's file name. It stays the same when the rest changes. */
+    static String start(int number) {
+        return String.format(Locale.ROOT, "%03d - ", number);
+    }
+
+    /**
+     * Finds the audio of an episode after a backup came back: at its old address, or
+     * in the chosen folder by its name. Returns "" when it isn't there.
+     */
+    public String find(String novel, Library.Episode episode) {
+        if (!episode.audio.isEmpty()) {
+            try (ParcelFileDescriptor file = files.openFileDescriptor(Uri.parse(episode.audio), "r")) {
+                if (file != null) return episode.audio;
+            } catch (IOException | RuntimeException e) {
+                // It is another phone, or the app was installed again.
+            }
+        }
+        Uri tree = chosen();
+        if (tree == null) return "";
+        try {
+            // The user can choose the folder with all novels, or the folder above it.
+            Uri folder = find(tree, fileName(novel));
+            if (folder == null) {
+                Uri above = find(tree, "Novel Voice");
+                if (above != null) folder = child(tree, above, fileName(novel), true);
+            }
+            Uri audio = folder == null ? null : child(tree, folder, start(episode.number), false);
+            return audio == null ? "" : audio.toString();
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    private Uri child(Uri tree, Uri folder, String name, boolean directory) {
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder));
+        String[] columns = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE};
+        try (Cursor cursor = files.query(children, columns, null, null, null)) {
+            while (cursor != null && cursor.moveToNext()) {
+                boolean isDirectory = Document.MIME_TYPE_DIR.equals(cursor.getString(2));
+                String its = cursor.getString(1);
+                if (directory ? isDirectory && name.equalsIgnoreCase(its) : !isDirectory && its.startsWith(name)) {
+                    return DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
+                }
+            }
+        }
+        return null;
+    }
+
     // --- a folder the user chose -----------------------------------------------------
 
     private Uri saveIn(Uri tree, File file, String directory, String name) throws IOException {
@@ -96,16 +147,8 @@ public final class SaveFolder {
 
     /** Finds the folder of a novel. Android would create "Name (1)" next to it. */
     private Uri find(Uri tree, String name) {
-        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-        String[] columns = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE};
-        try (Cursor cursor = files.query(children, columns, null, null, null)) {
-            while (cursor != null && cursor.moveToNext()) {
-                if (name.equalsIgnoreCase(cursor.getString(1)) && Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
-                    return DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
-                }
-            }
-        }
-        return null;
+        return child(tree, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)),
+                name, true);
     }
 
     // --- Music -------------------------------------------------------------------------

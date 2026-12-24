@@ -70,4 +70,22 @@
     <string name="several_books">This zip has several books. Are they volumes of one story? Then join them, and they play one after the other. Or tap one book to add only that one.</string>
     <string name="join_books">Join into one novel</string>
     <string name="each_book">Add all as separate novels</string>
+    <string name="bookmark">Bookmark</string>
+    <string name="places">Places</string>
+    <string name="places_empty">No bookmarks yet. Press Bookmark in the player to save a moment. The last 10 places where you stopped or jumped away also appear here.</string>
+    <string name="remove">Remove</string>
+    <string name="search">Search</string>
+    <string name="search_hint">A word or a name</string>
+    <string name="search_note">Finds text in every episode of this novel. Tap a result to play from there.</string>
+    <string name="searching">Searching…</string>
+    <string name="reading">Text size and colors</string>
+    <string name="text_size">Text size</string>
+    <string name="colors">Colors</string>
+    <string name="like_phone">Like the phone</string>
+    <string name="light">Light</string>
+    <string name="dark">Dark</string>
+    <string name="save_backup">Save a backup</string>
+    <string name="restore_backup">Restore a backup</string>
+    <string name="restore">Restore</string>
+    <string name="restore_question">Restore this backup? Novels with the same title get the text, places and word fixes from the backup. Audio on this phone stays, and so do your other novels.</string>
 </resources>

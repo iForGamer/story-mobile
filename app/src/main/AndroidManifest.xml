@@ -73,6 +73,8 @@
 
         <activity android:name=".ui.PlayerActivity" android:launchMode="singleTop" android:parentActivityName=".ui.MainActivity" />
 
+        <activity android:name=".ui.PlacesActivity" android:label="@string/places" />
+        <activity android:name=".ui.SearchActivity" android:label="@string/search" />
         <activity android:name=".ui.BackgroundActivity" android:label="@string/background" />
         <receiver android:name=".Background" android:exported="false" />
         <service

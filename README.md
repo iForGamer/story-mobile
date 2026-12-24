@@ -28,6 +28,14 @@ that. The text on the screen stays the same.
 **Voice and speed** can use a second voice for dialogue. It takes longer, because every
 change of voice is a recording of its own.
 
+In the player, **Bookmark** saves a moment. **Places** lists the bookmarks, and the last 10
+places where you stopped or jumped away. **Search** finds text in the whole novel and plays
+from there. The menu also has the text size, and light or dark colors.
+
+The menu of the main screen can **save a backup**: one zip with the novels, positions,
+bookmarks, word fixes and settings, but not the audio. Open that zip to restore it. If the
+audio files are on the phone, choose their folder, and the app finds them by their names.
+
 To delete audio, select episodes and press **Delete**. The menu of a novel can also delete
 everything you heard, once or always. The text stays. Tap an episode that is waiting or
 recording to cancel only that one.
@@ -90,6 +98,8 @@ variables, Actions**, add two repository secrets:
 | `book/ChapterFinder` | Finds the chapters inside a page that has many |
 | `book/Cleaner` | Removes notes that aren't story, and repeated titles |
 | `audio/Loudness` | Makes the voice as loud as music |
+| `Backup` | Everything but the audio in one zip, and back |
+| `book/Place` | A bookmark, or where you stopped |
 | `book/Fixes` | How words are said, and lines to leave out everywhere |
 | `book/Dialogue` | Finds what characters say, by the quotation marks |
 | `book/Library` | Saves novels, episodes and the queue as JSON files |

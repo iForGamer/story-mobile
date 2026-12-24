@@ -10,9 +10,12 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.zip.ZipFile;
+import java.util.zip.ZipOutputStream;
 
 import io.github.iforgamer.novelvoice.book.Library.Book;
 import io.github.iforgamer.novelvoice.book.Library.State;
@@ -157,5 +160,109 @@ public class LibraryTest {
         assertEquals(State.NEW, library.book(id).episode(1).state);
         assertTrue(library.book(id).episode(1).heard);
         assertEquals("", library.forgetAudio(id, 1));
+    }
+
+    private File backup() throws Exception {
+        File file = folder.newFile();
+        try (ZipOutputStream zip = new ZipOutputStream(new java.io.FileOutputStream(file))) {
+            library.backup(zip);
+        }
+        return file;
+    }
+
+    @Test public void backsUpAndRestores() throws Exception {
+        String id = library.add("One", chapters(3, 30000)).id, other = library.add("Two", chapters(1, 9000)).id;
+        library.queue(id, List.of(1, 2, 3));
+        library.update(id, 1, e -> { e.state = State.DONE; e.audio = "old://1"; e.seconds = 1800; });
+        library.saveLines(id, 1, List.of(new Line(0, "Backup", false)));
+        library.listened(id, 1, 700, false);
+        library.addPlace(id, 1, 700, true, 5);
+        Fixes fixes = new Fixes();
+        fixes.words.put("Xu", "Shoo");
+        library.saveFixes(id, fixes);
+        File file = backup();
+
+        // On another phone, where a folder has the audio of episode 1.
+        library = new Library(folder.newFolder());
+        try (ZipFile zip = new ZipFile(file)) {
+            assertEquals(2, library.restore(zip, (novel, e) -> novel.equals("One") && e.number == 1 ? "new://1" : ""));
+        }
+        Library.Episode first = library.book(id).episode(1);
+        assertEquals("new://1", first.audio);
+        assertEquals(State.DONE, first.state);
+        assertEquals(700, first.position);
+        assertEquals(State.NEW, library.book(id).episode(2).state); // it was waiting
+        assertEquals("Shoo", library.fixes(id).say("Xu"));
+        assertEquals("Backup", library.places(id).get(0).text);
+        assertEquals(1, library.text(other, 1).size());
+
+        // Audio that is here already stays, with its own times.
+        library.queue(id, List.of(1));
+        library.update(id, 1, e -> { e.state = State.DONE; e.audio = "mine://1"; e.seconds = 1500; });
+        library.saveLines(id, 1, List.of(new Line(0, "Mine", false)));
+        try (ZipFile zip = new ZipFile(file)) {
+            library.restore(zip, (novel, e) -> "");
+        }
+        assertEquals("mine://1", library.book(id).episode(1).audio);
+        assertEquals(1500, library.book(id).episode(1).seconds);
+        assertEquals("Mine", library.lines(id, library.book(id).episode(1)).get(0).text);
+    }
+
+    @Test public void aBackupCannotWriteElsewhere() throws Exception {
+        java.util.Map<String, byte[]> files = new java.util.LinkedHashMap<>();
+        for (String name : List.of("books/../../evil.json", "books/0123456789abcdef/../x.json", "evil.json",
+                "books/0123456789abcdef/evil.txt", "/books/0123456789abcdef/book.json")) files.put(name, new byte[]{'{', '}'});
+        File file = folder.newFile();
+        java.nio.file.Files.write(file.toPath(), io.github.iforgamer.novelvoice.Samples.zip(files));
+        File books = folder.newFolder();
+        try (ZipFile zip = new ZipFile(file)) {
+            assertEquals(0, new Library(books).restore(zip, (novel, e) -> ""));
+        }
+        assertEquals(0, books.list().length);
+    }
+
+    @Test public void findsAudioLater() throws Exception {
+        String id = library.add("One", chapters(3, 30000)).id;
+        library.queue(id, List.of(1));
+        library.update(id, 1, e -> { e.state = State.NEW; e.seconds = 1800; e.position = 60; }); // from a backup
+        assertEquals(1, library.findAudio((novel, e) -> "found://" + e.number)); // the others were never made
+        assertEquals("found://1", library.book(id).episode(1).audio);
+        assertEquals(60, library.book(id).episode(1).position);
+        assertEquals(0, library.findAudio((novel, e) -> "found://" + e.number));
+    }
+
+    @Test public void remembersPlaces() throws Exception {
+        String id = library.add("One", chapters(2, 8000)).id;
+        library.saveLines(id, 1, List.of(new Line(0, "Rain", true), new Line(100, "Snow", false)));
+        library.addPlace(id, 1, 120, true, 1);
+        for (int i = 1; i <= 15; i++) library.addPlace(id, 1, i * 60, false, i + 1);
+        library.addPlace(id, 1, 910, false, 99); // near the last one, so it takes its place
+        List<Place> places = library.places(id);
+        assertEquals(11, places.size()); // 10 and the bookmark
+        assertEquals(910, places.get(0).second);
+        assertEquals("Snow", places.get(0).text);
+        assertTrue(places.get(10).bookmark);
+        library.removePlace(id, places.get(10));
+        assertEquals(10, library.places(id).size());
+        library.addPlace("gone", 1, 5, true, 1);
+    }
+
+    @Test public void searchesTextAndAudio() throws Exception {
+        List<Chapter> chapters = new ArrayList<>(List.of(
+                new Chapter("Rain", new ArrayList<>(List.of("“Don’t go,” she said.", "XU left. " + "a ".repeat(15000)))),
+                new Chapter("Two", new ArrayList<>(List.of("Then Xu came back. " + "a ".repeat(15000))))));
+        Book book = library.add("One", chapters);
+        assertEquals(1, library.search(book.id, book.episode(1), "don't GO,\" she").size());
+        Library.Hit title = library.search(book.id, book.episode(1), "rain").get(0);
+        assertEquals(Chapter.TITLE, title.paragraph);
+        Library.Hit hit = library.search(book.id, book.episode(1), " xu ").get(0);
+        assertEquals(1, hit.paragraph);
+        assertEquals(-1, hit.second);
+        assertEquals(1, library.search(book.id, book.episode(2), "xu").size());
+        library.queue(book.id, List.of(1));
+        library.update(book.id, 1, e -> { e.state = State.DONE; e.audio = "x"; });
+        library.saveLines(book.id, 1, List.of(new Line(0, "Rain", true), new Line(42.7, "XU left.", false)));
+        assertEquals(42, library.search(book.id, library.book(book.id).episode(1), "xu").get(0).second);
+        assertEquals(0, library.search(book.id, book.episode(1), "  ").size());
     }
 }

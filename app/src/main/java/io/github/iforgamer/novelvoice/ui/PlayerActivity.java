@@ -3,14 +3,19 @@ package io.github.iforgamer.novelvoice.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -18,9 +23,12 @@ import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.ListView;
+import android.widget.RadioGroup;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -34,9 +42,10 @@ import io.github.iforgamer.novelvoice.player.PlayerService;
 
 /** Plays an episode and shows its text. The paragraph that is read is marked. */
 public class PlayerActivity extends Activity {
-    public static final String BOOK = "book", EPISODE = "episode", START = "start";
+    public static final String BOOK = "book", EPISODE = "episode", START = "start", AT = "at";
     private static final float[] SPEEDS = {0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f};
     private static final int[] SLEEP = {0, PlayerService.END_OF_EPISODE, 10, 15, 30, 45, 60, 90};
+    private static final int SMALLEST = 13, LARGEST = 34; // text to read along, in sp
     private static final int LEAVE_ALONE = 8000; // after you scroll, before it follows again
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -100,6 +109,71 @@ public class PlayerActivity extends Activity {
         if (state != null) getIntent().removeExtra(START);
     }
 
+    /** Your own choice of light or dark, only for this screen. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        int colors = new PlayerMemory(base).colors();
+        if (colors == 0) return;
+        Configuration change = new Configuration();
+        change.uiMode = colors == 2 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        applyOverrideConfiguration(change);
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(0, R.string.bookmark, 0, R.string.bookmark).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add(0, R.string.places, 1, R.string.places).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        menu.add(0, R.string.search, 2, R.string.search);
+        menu.add(0, R.string.reading, 3, R.string.reading);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+        if (id == android.R.id.home || player == null || player.book() == null) return super.onOptionsItemSelected(item);
+        String book = player.book().id;
+        if (id == R.string.bookmark) {
+            player.rememberPlace(true);
+            Toast.makeText(this, "Bookmark saved at " + clock(player.position()), Toast.LENGTH_SHORT).show();
+        } else if (id == R.string.places) {
+            startActivity(new Intent(this, PlacesActivity.class).putExtra(PlacesActivity.BOOK, book));
+        } else if (id == R.string.search) {
+            startActivity(new Intent(this, SearchActivity.class).putExtra(SearchActivity.BOOK, book));
+        } else if (id == R.string.reading) {
+            askReading();
+        }
+        return true;
+    }
+
+    private void askReading() {
+        PlayerMemory memory = new PlayerMemory(this);
+        View view = getLayoutInflater().inflate(R.layout.dialog_reading, null);
+        SeekBar size = view.findViewById(R.id.size);
+        size.setMax(LARGEST - SMALLEST);
+        size.setProgress(memory.textSize() - SMALLEST);
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean byUser) {
+                memory.setTextSize(SMALLEST + progress);
+                adapter.notifyDataSetChanged();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        RadioGroup colors = view.findViewById(R.id.colors);
+        int before = memory.colors();
+        colors.check(before == 1 ? R.id.light : before == 2 ? R.id.dark : R.id.phone);
+        new AlertDialog.Builder(this).setTitle(R.string.reading).setView(view)
+                .setPositiveButton(android.R.string.ok, null)
+                .setOnDismissListener(dialog -> {
+                    int checked = colors.getCheckedRadioButtonId();
+                    int now = checked == R.id.light ? 1 : checked == R.id.dark ? 2 : 0;
+                    memory.setColors(now);
+                    if (now != before && !isFinishing()) recreate();
+                }).show();
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -143,11 +217,32 @@ public class PlayerActivity extends Activity {
         intent.removeExtra(BOOK);
         intent.removeExtra(START);
         PlayerMemory memory = new PlayerMemory(this);
-        if (book != null) player.load(book, episode, start);
+        int at = intent.getIntExtra(AT, -1);
+        intent.removeExtra(AT);
+        if (book != null) {
+            if (at >= 0) keepPlace(book, memory.lastEpisodeOf(book));
+            player.load(book, episode, start);
+            if (at >= 0) player.seek(at * 1000);
+        }
         else if (player.book() == null && memory.lastBook() != null) {
             player.load(memory.lastBook(), memory.lastEpisode(), false);
         }
         if (player.book() == null) finish(); // the novel was deleted
+    }
+
+    /** Before a jump to a bookmark or a search result, so there is a way back. */
+    private void keepPlace(String id, int number) {
+        Library library = ((App) getApplication()).library();
+        Library.Book book = library.book(id);
+        Library.Episode last = book == null ? null : book.episode(number);
+        if (player.isLoaded(id, number)) player.rememberPlace(false);
+        else if (last != null && last.position > 5) {
+            try {
+                library.addPlace(id, number, last.position, false, System.currentTimeMillis());
+            } catch (IOException e) {
+                Log.w("NovelVoice", "Could not save the place", e);
+            }
+        }
     }
 
     private void act(Runnable work) {
@@ -253,6 +348,13 @@ public class PlayerActivity extends Activity {
     }
 
     private final BaseAdapter adapter = new BaseAdapter() {
+        private int textSize = 18;
+
+        @Override public void notifyDataSetChanged() {
+            textSize = new PlayerMemory(PlayerActivity.this).textSize();
+            super.notifyDataSetChanged();
+        }
+
         @Override public int getCount() { return lines.size(); }
         @Override public Object getItem(int i) { return lines.get(i); }
         @Override public long getItemId(int i) { return i; }
@@ -263,6 +365,7 @@ public class PlayerActivity extends Activity {
             TextView view = (TextView) row;
             Line line = lines.get(i);
             view.setText(line.text);
+            view.setTextSize(textSize);
             view.setTypeface(null, line.title ? Typeface.BOLD : Typeface.NORMAL);
             if (i == current) view.setBackgroundResource(R.color.marked);
             else view.setBackground(null);

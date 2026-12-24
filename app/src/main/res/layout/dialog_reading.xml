@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="12dp">
+
+    <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:labelFor="@+id/size" android:text="@string/text_size" />
+    <SeekBar android:id="@id/size" android:layout_width="match_parent" android:layout_height="48dp" android:progressTint="@color/accent" android:thumbTint="@color/accent" />
+    <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/colors" />
+    <RadioGroup android:id="@+id/colors" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <RadioButton android:id="@+id/phone" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/like_phone" android:textColor="@color/ink" android:textSize="16sp" />
+        <RadioButton android:id="@+id/light" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/light" android:textColor="@color/ink" android:textSize="16sp" />
+        <RadioButton android:id="@+id/dark" android:layout_width="match_parent" android:layout_height="48dp" android:text="@string/dark" android:textColor="@color/ink" android:textSize="16sp" />
+    </RadioGroup>
+</LinearLayout>

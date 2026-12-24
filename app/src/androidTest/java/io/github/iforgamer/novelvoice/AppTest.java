@@ -13,9 +13,11 @@ import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.provider.MediaStore;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -34,15 +36,19 @@ import io.github.iforgamer.novelvoice.book.BookFile;
 import io.github.iforgamer.novelvoice.book.Chapter;
 import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.State;
+import io.github.iforgamer.novelvoice.book.Place;
 import io.github.iforgamer.novelvoice.player.PlayerMemory;
+import io.github.iforgamer.novelvoice.player.PlayerService;
 import io.github.iforgamer.novelvoice.ui.BackgroundActivity;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
 import io.github.iforgamer.novelvoice.ui.ChapterActivity;
 import io.github.iforgamer.novelvoice.ui.ChooseActivity;
 import io.github.iforgamer.novelvoice.ui.FixesActivity;
 import io.github.iforgamer.novelvoice.ui.MainActivity;
+import io.github.iforgamer.novelvoice.ui.PlacesActivity;
 import io.github.iforgamer.novelvoice.ui.PlayerActivity;
 import io.github.iforgamer.novelvoice.ui.PreviewActivity;
+import io.github.iforgamer.novelvoice.ui.SearchActivity;
 import io.github.iforgamer.novelvoice.ui.VoiceActivity;
 
 /** The whole app on real Android: screens, background work and finished files. */
@@ -61,6 +67,8 @@ public class AppTest {
         voice.setPitch(100);
         voice.setDialogue("");
         new PlayerMemory(app).setDeletesHeard(false);
+        new PlayerMemory(app).setColors(0);
+        new PlayerMemory(app).setTextSize(18);
         Background.setAsked(app); // the question has its own test
     }
 
@@ -281,6 +289,82 @@ public class AppTest {
         assertEquals(0, PlayerMemory.goBack(now - 60_000, now));
         assertEquals(20_000, PlayerMemory.goBack(now - 3 * 3_600_000, now));
         picture("continue");
+    }
+
+    @Test public void bookmarksSearchAndReading() throws Exception {
+        List<Chapter> story = chapters(3, 1500, "Hello.");
+        story.get(2).paragraphs.add("The blue umbrella was gone.");
+        String id = library.add("Reading", story).id;
+        library.queue(id, List.of(1));
+        MakerService.start(app);
+        waitFor("the audio", () -> episode(id, 1).state == State.DONE);
+
+        Activity search = phone.startActivitySync(new Intent(app, SearchActivity.class).putExtra("book", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        phone.runOnMainSync(() -> ((TextView) search.findViewById(R.id.query)).setText("BLUE umbrella"));
+        click(search, R.id.search);
+        ListView hits = search.findViewById(R.id.hits);
+        waitFor("the result", () -> hits.getCount() == 1);
+        picture("search");
+        int second = library.search(id, episode(id, 1), "blue umbrella").get(0).second;
+        assertTrue(second > 200);
+
+        library.listened(id, 1, 90, false);
+        new PlayerMemory(app).setTextSize(26);
+        new PlayerMemory(app).setColors(2);
+        Activity player = phone.startActivitySync(new Intent(app, PlayerActivity.class)
+                .putExtra(PlayerActivity.BOOK, id).putExtra(PlayerActivity.EPISODE, 1)
+                .putExtra(PlayerActivity.START, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        SeekBar bar = player.findViewById(R.id.bar);
+        waitFor("playing", () -> text(player, R.id.play).equals("Pause") && bar.getProgress() > 80_000);
+        assertEquals(0xFFE4EAF0, player.getColor(R.color.ink)); // dark
+        phone.runOnMainSync(() -> player.getWindow().getCallback().onMenuItemSelected(0, item(player, R.string.bookmark)));
+        // What a tap on the search result does, while the player is open.
+        phone.runOnMainSync(() -> player.startActivity(new Intent(player, PlayerActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(PlayerActivity.BOOK, id)
+                .putExtra(PlayerActivity.EPISODE, 1).putExtra(PlayerActivity.AT, second).putExtra(PlayerActivity.START, true)));
+        waitFor("the jump", () -> episode(id, 1).position >= second);
+        picture("reading");
+        List<Place> places = library.places(id);
+        assertEquals(2, places.size()); // the bookmark, and the way back
+        for (Place place : places) assertTrue("" + place.second, place.second >= 60 && place.second < 200);
+
+        Activity list = phone.startActivitySync(new Intent(app, PlacesActivity.class).putExtra("book", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        ListView rows = list.findViewById(R.id.places);
+        waitFor("the places", () -> rows.getChildCount() >= 2);
+        picture("places");
+        phone.runOnMainSync(() -> rows.getChildAt(0).findViewById(R.id.remove).performClick());
+        for (Place place : library.places(id)) assertFalse(place.bookmark);
+        PlayerService.close(app);
+    }
+
+    private static MenuItem item(Activity screen, int id) {
+        PopupMenu menu = new PopupMenu(screen, screen.findViewById(android.R.id.content));
+        return menu.getMenu().add(0, id, 0, id);
+    }
+
+    @Test public void aBackupComesBack() throws Exception {
+        String id = library.add("Saved", chapters(2, 1500, "Hello.")).id;
+        voice.setSpeed(130);
+        library.queue(id, List.of(1));
+        MakerService.start(app);
+        waitFor("the audio", () -> episode(id, 1).state == State.DONE);
+        library.listened(id, 1, 33, false);
+        String audio = episode(id, 1).audio;
+        File file = new File(app.getCacheDir(), "backup.zip");
+        file.createNewFile();
+        Backup.save(app, library, Uri.fromFile(file));
+        assertTrue(Backup.is(file));
+        library.delete(id);
+        voice.setSpeed(100);
+        assertEquals(1, Backup.restore(app, library, file));
+        assertEquals(audio, episode(id, 1).audio); // it is still here
+        assertEquals(33, episode(id, 1).position);
+        assertEquals(130, new VoiceSettings(app).speed());
+        file.delete();
+        open(MainActivity.class, null);
+        picture("restored");
     }
 
     @Test public void choosesFromAZipWithSeveralEpubs() throws Exception {

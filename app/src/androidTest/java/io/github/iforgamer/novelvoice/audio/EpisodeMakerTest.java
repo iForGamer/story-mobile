@@ -110,4 +110,32 @@ public class EpisodeMakerTest {
         assertEquals(List.of("Rain.", "“Go,” Xu said. “Now!”", "“Why?”", "He left."), shown);
         for (int i = 1; i < lines.size(); i++) assertTrue(lines.get(i).start > lines.get(i - 1).start);
     }
+
+    private static double level(short[] sound) {
+        double sum = 0;
+        for (short x : sound) sum += (double) x * x;
+        return 10 * Math.log10(sum / sound.length / (32768.0 * 32768.0));
+    }
+
+    @Test public void quietAndLoudVoicesEndTheSame() {
+        for (double size : new double[]{1200, 2500, 25000}) {
+            short[] sound = new short[48000];
+            for (int i = 0; i < 24000; i++) sound[i] = (short) (size * Math.sin(i / 9.0)); // then a pause
+            Loudness loudness = new Loudness();
+            loudness.add(new Wav(24000, 1, sound));
+            Loudness.apply(new Wav(24000, 1, sound), loudness.gain());
+            assertEquals(-14, level(java.util.Arrays.copyOf(sound, 24000)), 0.3);
+        }
+        assertEquals(1, new Loudness().gain(), 0);
+    }
+
+    @Test public void peaksDoNotCrackle() {
+        short[] sound = new short[24000];
+        for (int i = 0; i < sound.length; i++) sound[i] = (short) ((i / 4000 == 3 ? 12000 : 1500) * Math.sin(i / 9.0));
+        Loudness.apply(new Wav(24000, 1, sound), 6);
+        int most = 0;
+        for (short x : sound) most = Math.max(most, Math.abs(x));
+        assertTrue("" + most, most > 26000 && most < 27700);
+        assertEquals(9000 * Math.sin(3000 / 9.0), sound[3000], 2); // far from the peak, nothing is turned down
+    }
 }

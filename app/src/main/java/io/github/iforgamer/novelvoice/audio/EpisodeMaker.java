@@ -203,6 +203,12 @@ public class EpisodeMaker {
         int rate = 0, channels = 0;
         long samples = 0;
         List<Line> lines = new ArrayList<>();
+        Loudness story = new Loudness(), dialogue = new Loudness(); // one voice can be louder than the other
+        for (Piece p : pieces) {
+            progress.at(95);
+            (p.spoken ? dialogue : story).add(Wav.read(p.file));
+        }
+        double storyGain = story.gain(), dialogueGain = dialogue.gain();
         try {
             for (int i = 0; i < pieces.size(); i++) {
                 progress.at(95 + i * 5 / pieces.size());
@@ -224,6 +230,7 @@ public class EpisodeMaker {
                 }
                 Line.addPiece(lines, pieces.get(i).text, pieces.get(i).title,
                         samples / (double) channels / rate, wav.seconds(), pieces.get(i).continues);
+                Loudness.apply(wav, pieces.get(i).spoken ? dialogueGain : storyGain);
                 out.write(wav.samples);
                 samples += wav.samples.length;
             }

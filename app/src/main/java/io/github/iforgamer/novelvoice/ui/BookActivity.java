@@ -34,6 +34,7 @@ import io.github.iforgamer.novelvoice.book.Library;
 import io.github.iforgamer.novelvoice.book.Library.Episode;
 import io.github.iforgamer.novelvoice.book.Library.State;
 import io.github.iforgamer.novelvoice.player.PlayerMemory;
+import io.github.iforgamer.novelvoice.player.PlayerService;
 
 /** One novel: choose episodes and make them. */
 public class BookActivity extends Activity {
@@ -66,6 +67,7 @@ public class BookActivity extends Activity {
             MakerService.stop(this);
             show();
         });
+        findViewById(R.id.delete_chosen).setOnClickListener(v -> askDelete(withAudio(), ""));
         findViewById(R.id.next).setOnClickListener(v -> choose(5));
         findViewById(R.id.all).setOnClickListener(v -> choose(Integer.MAX_VALUE));
         findViewById(R.id.clear).setOnClickListener(v -> choose(0));
@@ -119,6 +121,7 @@ public class BookActivity extends Activity {
             }
         }
         stop.setVisibility(working ? View.VISIBLE : View.GONE);
+        findViewById(R.id.delete_chosen).setVisibility(withAudio().isEmpty() ? View.GONE : View.VISIBLE);
         make.setEnabled(!chosen.isEmpty());
         make.setText(chosen.isEmpty() ? "Make audio" : "Make " + MainActivity.count(chosen.size(), "episode"));
         adapter.notifyDataSetChanged();
@@ -138,7 +141,32 @@ public class BookActivity extends Activity {
         show();
     }
 
+    /** The selected episodes that have a file. */
+    private List<Episode> withAudio() {
+        List<Episode> found = new ArrayList<>();
+        for (Episode e : book.episodes) if (chosen.contains(e.number) && !e.audio.isEmpty()) found.add(e);
+        return found;
+    }
+
+    private void askCancel(Episode e) {
+        new AlertDialog.Builder(this)
+                .setMessage("Cancel episode " + e.number + "? What was recorded of it is deleted. Other episodes go on.")
+                .setPositiveButton(R.string.cancel_episode, (dialog, which) -> {
+                    try {
+                        MakerService.cancel(library, book.id, e.number);
+                    } catch (IOException error) {
+                        Toast.makeText(this, "The list couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
+                    }
+                    show();
+                })
+                .setNegativeButton(R.string.keep, null).show();
+    }
+
     private void tap(Episode e) {
+        if (busy(e)) {
+            askCancel(e);
+            return;
+        }
         if (e.state != State.DONE) {
             toggle(e);
             return;
@@ -181,33 +209,42 @@ public class BookActivity extends Activity {
     }
 
     private void deleteHeard() {
-        List<Integer> heard = new ArrayList<>();
-        int seconds = 0;
-        for (Episode e : book.episodes) {
-            if (e.state != State.DONE || !e.heard) continue;
-            heard.add(e.number);
-            seconds += e.seconds;
-        }
+        List<Episode> heard = new ArrayList<>();
+        for (Episode e : book.episodes) if (e.heard && !e.audio.isEmpty() && !busy(e)) heard.add(e);
         if (heard.isEmpty()) {
             Toast.makeText(this, "You haven't heard any episode to the end yet", Toast.LENGTH_LONG).show();
             return;
         }
+        askDelete(heard, " you heard");
+    }
+
+    private void askDelete(List<Episode> episodes, String which) {
+        int seconds = 0;
+        List<Integer> numbers = new ArrayList<>();
+        for (Episode e : episodes) {
+            seconds += e.seconds;
+            numbers.add(e.number);
+        }
         new AlertDialog.Builder(this)
-                .setMessage("Delete the audio of " + MainActivity.count(heard.size(), "episode") + " you heard ("
+                .setMessage("Delete the audio of " + MainActivity.count(numbers.size(), "episode") + which + " ("
                         + minutes(seconds) + ")? The text stays, so you can make them again.")
-                .setPositiveButton(R.string.delete_audio, (dialog, which) -> {
-                    for (int number : heard) {
-                        try {
-                            String address = library.forgetAudio(book.id, number);
-                            if (!address.isEmpty()) new SaveFolder(this).delete(Uri.parse(address));
-                        } catch (IOException e) {
-                            Toast.makeText(this, "The list couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
-                            break;
-                        }
-                    }
-                    show();
-                })
+                .setPositiveButton(R.string.delete_audio, (dialog, button) -> deleteAudio(numbers))
                 .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void deleteAudio(List<Integer> numbers) {
+        PlayerService.forget(this, book.id, numbers);
+        chosen.removeAll(numbers);
+        for (int number : numbers) {
+            try {
+                String address = library.forgetAudio(book.id, number);
+                if (!address.isEmpty()) new SaveFolder(this).delete(Uri.parse(address));
+            } catch (IOException e) {
+                Toast.makeText(this, "The list couldn't be saved. Is the phone full?", Toast.LENGTH_LONG).show();
+                break;
+            }
+        }
+        show();
     }
 
     @Override

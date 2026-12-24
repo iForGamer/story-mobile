@@ -33,6 +33,9 @@ public class MakerService extends Service {
     private static final int DONE_ID = 2;
     private static final int GIVE_UP_AFTER = 2; // failed episodes in a row
 
+    /** The user doesn't want this episode any more, so its recordings can go. "Stop" keeps them. */
+    private static volatile String cancelled = "";
+
     private Library library;
     private Thread worker;
     private int newest; // the latest start, so a new one isn't lost while it ends
@@ -43,6 +46,12 @@ public class MakerService extends Service {
 
     public static void stop(Context context) {
         context.startService(new Intent(context, MakerService.class).setAction(STOP));
+    }
+
+    /** Takes one episode out of the queue and deletes what was recorded of it. */
+    public static void cancel(Library library, String id, int number) throws IOException {
+        cancelled = id + "/" + number;
+        library.cancel(id, number);
     }
 
     @Override
@@ -110,6 +119,8 @@ public class MakerService extends Service {
                 problem = "";
             } catch (InterruptedException e) {
                 Log.i(TAG, "Stopped");
+                boolean gone = library.book(job.book.id) == null;
+                if (gone || cancelled.equals(job.book.id + "/" + job.episode.number)) deletePieces();
             } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "Episode failed", e);
                 failed++;
@@ -119,6 +130,15 @@ public class MakerService extends Service {
                 awake.release();
             }
         }
+    }
+
+    private File pieces() {
+        return new File(getCacheDir(), "pieces");
+    }
+
+    private void deletePieces() {
+        File[] files = pieces().listFiles();
+        if (files != null) for (File f : files) f.delete();
     }
 
     private void make(Library.Job job) throws IOException, InterruptedException {
@@ -143,7 +163,7 @@ public class MakerService extends Service {
         File output = File.createTempFile("episode", ".m4a", getCacheDir());
         try (Speaker speaker = new Speaker(this, settings)) {
             EpisodeMaker maker = new EpisodeMaker(speaker::save, settings.key(), settings.speed(),
-                    new File(getCacheDir(), "pieces")).say(library.fixes(id)::say);
+                    pieces()).say(library.fixes(id)::say);
             if (!settings.dialogue().isEmpty()) maker.dialogue(settings.key(settings.dialogue()));
             EpisodeMaker.Made made = maker.make(library.spoken(id, number), output, progress);
             library.saveLines(id, number, made.lines);
@@ -162,6 +182,7 @@ public class MakerService extends Service {
                     e.seconds = made.seconds;
                     e.position = 0;
                     e.heard = false;
+                    e.loud = true;
                     e.audio = audio.toString();
                 });
             } catch (InterruptedException e) { // stopped or deleted in the last moment

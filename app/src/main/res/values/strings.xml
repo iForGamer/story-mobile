@@ -64,4 +64,7 @@
     <string name="still_stops">If it still stops</string>
     <string name="still_stops_note">Some phones, such as Samsung, Xiaomi, Oppo and Huawei, have a battery manager of their own. This website shows where it is on each phone.</string>
     <string name="phone_help">Find my phone</string>
+    <string name="delete_short">Delete</string>
+    <string name="cancel_episode">Cancel episode</string>
+    <string name="keep">Keep</string>
 </resources>

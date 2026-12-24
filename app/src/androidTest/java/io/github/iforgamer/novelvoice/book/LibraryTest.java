@@ -144,11 +144,14 @@ public class LibraryTest {
         assertTrue(library.fixes(id).words.isEmpty());
     }
 
-    @Test public void onlyHeardAudioIsForgotten() throws Exception {
+    @Test public void forgetsAudio() throws Exception {
         String id = library.add("One", chapters(2, 8000)).id;
         library.queue(id, List.of(1));
         library.update(id, 1, e -> { e.state = State.DONE; e.audio = "content://1"; });
+        library.queue(id, List.of(1)); // it is made again, so the file is still needed
         assertEquals("", library.forgetAudio(id, 1));
+        library.cancel(id, 1);
+        assertEquals(State.DONE, library.book(id).episode(1).state);
         library.listened(id, 1, 0, true);
         assertEquals("content://1", library.forgetAudio(id, 1));
         assertEquals(State.NEW, library.book(id).episode(1).state);

@@ -43,6 +43,7 @@ public final class Library {
         public String audio = ""; // the address of the finished file
         public int position; // where you stopped, in seconds
         public boolean heard;
+        public boolean loud; // made as loud as music, since version 1.7
 
         Episode(int number, int first, int last) {
             this.number = number;
@@ -236,13 +237,13 @@ public final class Library {
     }
 
     /**
-     * Forgets the audio of an episode you heard, and returns the address of the
-     * file to delete. Empty when there is nothing to delete.
+     * Forgets the audio of an episode, and returns the address of the file to
+     * delete. Empty when there is nothing to delete.
      */
     public synchronized String forgetAudio(String id, int number) throws IOException {
         Book book = load(id);
         Episode episode = book == null ? null : book.episode(number);
-        if (episode == null || episode.state != State.DONE || !episode.heard) return "";
+        if (episode == null || episode.audio.isEmpty() || busy(episode)) return "";
         String audio = episode.audio;
         episode.audio = "";
         episode.state = State.NEW;
@@ -338,6 +339,18 @@ public final class Library {
         return count;
     }
 
+    private static boolean busy(Episode e) {
+        return e.state == State.WAITING || e.state == State.WORKING;
+    }
+
+    /** Takes one episode out of the queue. The others go on. */
+    public synchronized void cancel(String id, int number) throws IOException {
+        update(id, number, e -> {
+            e.state = e.audio.isEmpty() ? State.NEW : State.DONE;
+            e.percent = 0;
+        });
+    }
+
     /** Takes every episode out of the queue. */
     public synchronized void stopAll() throws IOException {
         for (Book book : books()) {
@@ -397,6 +410,7 @@ public final class Library {
                 e.audio = item.optString("audio");
                 e.position = item.optInt("position");
                 e.heard = item.optBoolean("heard");
+                e.loud = item.optBoolean("loud");
                 book.episodes.add(e);
             }
             return book;
@@ -412,7 +426,8 @@ public final class Library {
                 episodes.put(new JSONObject().put("number", e.number).put("first", e.first)
                         .put("last", e.last).put("state", e.state.name()).put("percent", e.percent)
                         .put("seconds", e.seconds).put("error", e.error).put("audio", e.audio)
-                        .put("position", e.position).put("heard", e.heard));
+                        .put("position", e.position).put("heard", e.heard)
+                        .put("loud", e.loud));
             }
             write(new File(folder, book.id + "/book.json"), new JSONObject().put("title", book.title)
                     .put("lastTitle", book.lastTitle).put("episodes", episodes).toString());

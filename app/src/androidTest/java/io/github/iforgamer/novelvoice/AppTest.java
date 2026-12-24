@@ -273,6 +273,54 @@ public class AppTest {
         picture("continue");
     }
 
+    @Test public void deletesAndCancels() throws Exception {
+        String id = library.add("Delete", chapters(3, 32000, "Hello.")).id;
+        voice.setSpeed(200);
+        library.queue(id, List.of(1, 2, 3));
+        MakerService.start(app);
+        waitFor("the second", () -> episode(id, 2).percent > 5);
+        File pieces = new File(app.getCacheDir(), "pieces");
+        assertTrue(pieces.list().length > 0);
+        MakerService.cancel(library, id, 2);
+        MakerService.cancel(library, id, 3);
+        waitFor("the end", () -> library.waiting() == 0 && pieces.list().length == 0);
+        assertEquals(State.NEW, episode(id, 2).state);
+        assertEquals(State.DONE, episode(id, 1).state);
+        assertTrue(episode(id, 1).loud);
+
+        String address = episode(id, 1).audio;
+        library.queue(id, List.of(1)); // an old, quiet episode
+        library.update(id, 1, e -> { e.loud = false; e.state = State.DONE; });
+        Activity player = phone.startActivitySync(new Intent(app, PlayerActivity.class)
+                .putExtra(PlayerActivity.BOOK, id).putExtra(PlayerActivity.EPISODE, 1)
+                .putExtra(PlayerActivity.START, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("playing", () -> text(player, R.id.play).equals("Pause") && !text(player, R.id.time).startsWith("0:00"));
+        phone.runOnMainSync(player::finish);
+
+        Activity book = open(BookActivity.class, id);
+        assertEquals(View.GONE, book.findViewById(R.id.delete_chosen).getVisibility());
+        ListView list = book.findViewById(R.id.episodes);
+        phone.runOnMainSync(() -> list.getChildAt(0).findViewById(R.id.check).performClick());
+        assertEquals(View.VISIBLE, book.findViewById(R.id.delete_chosen).getVisibility());
+        picture("delete");
+        java.lang.reflect.Method delete = BookActivity.class.getDeclaredMethod("deleteAudio", List.class);
+        delete.setAccessible(true); // what the question's button does
+        phone.runOnMainSync(() -> {
+            try {
+                delete.invoke(book, List.of(1));
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        SystemClock.sleep(1500);
+        assertEquals(State.NEW, episode(id, 1).state);
+        try (Cursor cursor = app.getContentResolver().query(Uri.parse(address), null, null, null, null)) {
+            assertEquals(0, cursor.getCount());
+        }
+        Activity main = open(MainActivity.class, null);
+        assertEquals(View.GONE, main.findViewById(R.id.resume).getVisibility());
+    }
+
     /** Leaves two long episodes in the queue. */
     static void leaveWork() {
         App app = (App) TestRunner.self.getTargetContext().getApplicationContext();

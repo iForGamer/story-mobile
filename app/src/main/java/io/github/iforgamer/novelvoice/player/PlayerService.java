@@ -14,6 +14,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
+import android.media.audiofx.LoudnessEnhancer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
@@ -25,6 +26,7 @@ import android.os.PowerManager;
 import android.util.Log;
 
 import java.io.IOException;
+import java.util.List;
 
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.R;
@@ -40,7 +42,7 @@ import io.github.iforgamer.novelvoice.ui.PlayerActivity;
  */
 public class PlayerService extends Service {
     private static final String TAG = "NovelVoice";
-    private static final String TOGGLE = "toggle", BACK = "back", FORWARD = "forward", CLOSE = "close";
+    private static final String TOGGLE = "toggle", BACK = "back", FORWARD = "forward", CLOSE = "close", FORGET = "forget";
     private static final int ID = 3;
     private static final int SAVE_EVERY = 5000;
     /** So the play button of the headphones or the car still works after a stop on the way. */
@@ -48,6 +50,9 @@ public class PlayerService extends Service {
     public static final int BACK_MS = -15_000, FORWARD_MS = 30_000;
     /** For the sleep timer: stop when this episode ends. */
     public static final int END_OF_EPISODE = -1;
+
+    /** Episodes from before version 1.7 are quiet, so the player makes them louder. */
+    private static final int OLD_BOOST = 700; // 7 dB
 
     public final class Link extends Binder {
         public PlayerService player() {
@@ -62,6 +67,7 @@ public class PlayerService extends Service {
     private AudioFocusRequest focus;
     private MediaSession session;
     private MediaPlayer media;
+    private LoudnessEnhancer louder;
     private Library.Book book;
     private Library.Episode episode;
     private boolean ready, wanted; // wanted: it plays, or it will when it is ready
@@ -91,6 +97,13 @@ public class PlayerService extends Service {
         session.setSessionActivity(openPlayer());
     }
 
+    /** Closes the player if it has one of these episodes open, because they will be deleted. */
+    public static void forget(Context context, String id, List<Integer> numbers) {
+        PlayerMemory memory = new PlayerMemory(context);
+        if (!id.equals(memory.lastBook()) || !numbers.contains(memory.lastEpisode())) return;
+        context.startService(new Intent(context, PlayerService.class).setAction(FORGET));
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
@@ -104,6 +117,16 @@ public class PlayerService extends Service {
             skip(FORWARD_MS);
         } else if (CLOSE.equals(action)) {
             pause();
+            stopSelf();
+        } else if (FORGET.equals(action)) {
+            pause();
+            release();
+            session.setActive(false);
+            handler.removeCallbacks(settle);
+            foreground = false;
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            book = null;
+            episode = null;
             stopSelf();
         }
         return START_NOT_STICKY;
@@ -184,6 +207,7 @@ public class PlayerService extends Service {
         wanted = start;
         media = new MediaPlayer();
         media.setAudioAttributes(focus.getAudioAttributes());
+        if (!episode.loud) boost();
         media.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
         media.setOnPreparedListener(m -> {
             ready = true;
@@ -205,6 +229,16 @@ public class PlayerService extends Service {
             broken("The audio file isn't there any more. Make this episode again.");
         }
         tellState();
+    }
+
+    private void boost() {
+        try {
+            louder = new LoudnessEnhancer(media.getAudioSessionId());
+            louder.setTargetGain(OLD_BOOST);
+            louder.setEnabled(true);
+        } catch (RuntimeException e) { // some phones don't have this effect
+            Log.i(TAG, "No boost: " + e.getMessage());
+        }
     }
 
     public void play() {
@@ -357,6 +391,8 @@ public class PlayerService extends Service {
 
     private void release() {
         ready = false;
+        if (louder != null) louder.release();
+        louder = null;
         if (media != null) media.release();
         media = null;
     }

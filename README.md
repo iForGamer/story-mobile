@@ -28,7 +28,11 @@ that. The text on the screen stays the same.
 **Voice and speed** can use a second voice for dialogue. It takes longer, because every
 change of voice is a recording of its own.
 
-The menu of a novel can delete the audio you heard, once or always. The text stays.
+To delete audio, select episodes and press **Delete**. The menu of a novel can also delete
+everything you heard, once or always. The text stays. Tap an episode that is waiting or
+recording to cancel only that one.
+
+The voice is made about as loud as music, because voice apps record quietly.
 
 Tap a finished episode to play it. The text follows the voice, a tap on a paragraph jumps
 there, and it remembers where you stopped. It has a speed setting and a sleep timer, and it
@@ -82,6 +86,7 @@ variables, Actions**, add two repository secrets:
 | `book/Html` | Gets the text out of a page, even when its HTML has mistakes |
 | `book/ChapterFinder` | Finds the chapters inside a page that has many |
 | `book/Cleaner` | Removes notes that aren't story, and repeated titles |
+| `audio/Loudness` | Makes the voice as loud as music |
 | `book/Fixes` | How words are said, and lines to leave out everywhere |
 | `book/Dialogue` | Finds what characters say, by the quotation marks |
 | `book/Library` | Saves novels, episodes and the queue as JSON files |

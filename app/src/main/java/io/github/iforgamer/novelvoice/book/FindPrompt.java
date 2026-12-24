@@ -6,6 +6,27 @@ import java.util.regex.Pattern;
 /** Writes a question for an AI app that can search the web, to find a novel. */
 public final class FindPrompt {
     private static final Pattern LINK = Pattern.compile("https?://\\S+");
+    /** The laptop app uses the same steps: finder.py. */
+    private static final String STEPS = ""
+            + "How to search:\n"
+            + "1. Write a two-sentence synopsis first: who the leads are, their relationship, and what starts the story. Leave out what the clues don't say.\n"
+            + "2. Search for the plot in Chinese, in the words that Chinese novel sites use in titles and tags, together with the leads' names. Video titles are often invented to get clicks, so don't trust them.\n"
+            + "3. Names are often misheard. Try other Chinese characters that sound the same.\n"
+            + "4. If the clues have Chinese sentences from the story, use them: these videos usually read the novel word for word. Take three unusual sentences without names, and search for each one in quotation marks.\n"
+            + "5. Look for people who asked for the title of this video or story (求书名, 小说名), and for the same story under other video titles. Comments often name the novel.\n"
+            + "6. Look on Fanqie (番茄小说), Qidian (起点), Faloo (飞卢), Ciweimao (刺猬猫) and Qimao (七猫), then on WTR-LAB (wtr-lab.com) and NovelUpdates. If WTR-LAB doesn't show the title, open its page for the author: https://wtr-lab.com/en/author/ followed by the Chinese name.\n"
+            + "7. Check each candidate before you name it: open its page, and the first chapter if you can. Compare the leads' names and the opening scene with the clues.\n"
+            + "\n"
+            + "Answer with up to 3 candidates, the best one first. For each one:\n"
+            + "- Chinese title, author, and a link to a page that you opened\n"
+            + "- Match: certain, likely or weak\n"
+            + "- What fits, and what doesn't fit\n"
+            + "\n"
+            + "Then, for the best one: how many chapters it has in Chinese, if it is finished, and each English version with its link and number of chapters. If you can't find a number, say so and don't guess.\n"
+            + "\n"
+            + "If nothing fits well, say so. Don't fill the list with weak guesses. Ask me up to 3 questions about the story that would help you most.\n"
+            + "\n"
+            + "If I answer \"not this one\", never suggest it again. Go back to steps 3 to 5 with other names and other words.";
 
     private FindPrompt() {}
 
@@ -14,21 +35,11 @@ public final class FindPrompt {
         about = about.trim();
         Matcher link = LINK.matcher(about);
         String video = link.find()
-                ? "\n\nThe link goes to a video that tells the story. Open it if you can, and use its title, "
-                + "description and subtitles. If you can't open it, say so, and use the words around the link."
+                ? "The link goes to a video that tells the story. Open it if you can, and use its title, description, "
+                + "comments and subtitles. If you can't open it, say so, and use the other clues.\n\n"
                 : "";
-        return "Search the web for the written Chinese web novel behind this. Don't answer from memory.\n\n"
-                + about + video + "\n\n"
-                + "Video titles are often changed and names can be misspelled, so match the plot: who the leads "
-                + "are, their relationship, and what starts the story. First write a two-sentence synopsis. Then "
-                + "try several searches in Chinese and in English.\n\n"
-                + "Search WTR-LAB (wtr-lab.com) first, then NovelUpdates and Chinese novel sites. If WTR-LAB "
-                + "doesn't show the title, find the author's Chinese name and open the author's page there: "
-                + "https://wtr-lab.com/en/author/ followed by the name.\n\n"
-                + "Give me up to 3 possible matches with a link, the Chinese title, the author, and what fits or "
-                + "doesn't fit. Say so if none of them fits well.\n\n"
-                + "For the best match, find out if I can read all of it in English: the number of chapters in "
-                + "Chinese and if it is finished, and for each English version its link and its number of "
-                + "chapters. If you can't find a number, say so and don't guess.";
+        return "Find the written Chinese web novel behind these clues, and find out if I can read it in English. "
+                + "Search the web for every step. Don't answer from memory.\n\n"
+                + "<clues>\n" + about + "\n</clues>\n\n" + video + STEPS;
     }
 }

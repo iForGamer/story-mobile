@@ -18,6 +18,7 @@
     <string name="speed">Speed</string>
     <string name="pitch">Pitch</string>
     <string name="try_it">Try it</string>
+    <string name="next_voice">Next voice</string>
     <string name="normal">Back to normal</string>
     <string name="voice_note">Episodes made from now on use this voice. To change a finished episode, select it and make it again.</string>
     <string name="sample">\"Do you remember me?\" she asked. The rain had stopped, and the street was quiet. He looked at her for a long time before he answered.</string>
@@ -26,11 +27,11 @@
     <string name="use_music">Use Music</string>
     <string name="find_novel">Find a novel</string>
     <string name="about_label">Link, title, or what you remember</string>
-    <string name="about_hint">Paste a video link with its title, or describe the story</string>
+    <string name="about_hint">Names, jobs, how it starts, what is unusual. Add the link and the title of the video</string>
     <string name="copy_prompt">Copy</string>
     <string name="copied">Copied</string>
     <string name="send_prompt">Send to an app</string>
-    <string name="find_note">This writes a question for an AI app that can search the web, such as Gemini. The more of the title or the story it has, the better. In YouTube, Bilibili or TikTok you can also press Share and choose Novel Voice.</string>
+    <string name="find_note">This writes a question for an AI app that can search the web, such as Gemini. A link alone is often not enough, because many AI apps can\'t open Bilibili or TikTok. What helps most: the names, the first scene, and a few Chinese sentences from the subtitles. You can also add screenshots of the subtitles in the AI app. In YouTube, Bilibili or TikTok you can also press Share and choose Novel Voice.</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="sleep">Sleep timer</string>

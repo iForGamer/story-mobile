@@ -50,6 +50,9 @@ public class VoiceActivity extends Activity {
         slider(R.id.speed, R.id.speed_label, R.string.speed, settings.speed(), settings::setSpeed);
         slider(R.id.pitch, R.id.pitch_label, R.string.pitch, settings.pitch(), settings::setPitch);
         findViewById(R.id.test).setOnClickListener(v -> test());
+        // To compare many voices: each press chooses the next one and plays it.
+        findViewById(R.id.next_voice).setOnClickListener(v ->
+                voices.setSelection(voices.getSelectedItemPosition() % Math.max(1, voices.getCount() - 1) + 1));
         findViewById(R.id.normal).setOnClickListener(v -> {
             ((SeekBar) findViewById(R.id.speed)).setProgress((100 - SLOWEST) / STEP);
             ((SeekBar) findViewById(R.id.pitch)).setProgress((100 - SLOWEST) / STEP);
@@ -156,7 +159,11 @@ public class VoiceActivity extends Activity {
                 names.add(voice.getName() + (voice.isNetworkConnectionRequired() ? " (online)" : ""));
             }
         }
-        fill(voices, names, ids, settings.voice(), settings::setVoice);
+        findViewById(R.id.next_voice).setEnabled(ids.size() > 2);
+        fill(voices, names, ids, settings.voice(), id -> {
+            settings.setVoice(id);
+            if (findViewById(R.id.test).isEnabled()) test(); // hear it at once
+        });
         List<String> others = new ArrayList<>(names);
         others.set(0, "The same voice");
         fill(dialogue, others, ids, settings.dialogue(), settings::setDialogue);

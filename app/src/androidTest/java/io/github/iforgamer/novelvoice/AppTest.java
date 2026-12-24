@@ -224,6 +224,10 @@ public class AppTest {
             ((SeekBar) screen.findViewById(R.id.speed)).setProgress(8);
         });
         waitFor("the choice", () -> voice.voice().equals("tone-low"));
+        click(screen, R.id.next_voice); // after the last one comes the first real voice
+        waitFor("the next voice", () -> voice.voice().equals("tone-high"));
+        click(screen, R.id.next_voice);
+        waitFor("the voice after it", () -> voice.voice().equals("tone-low"));
         assertEquals(90, voice.speed());
         assertEquals("Speed: 0.9×", text(screen, R.id.speed_label));
         click(screen, R.id.test);

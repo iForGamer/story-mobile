@@ -26,7 +26,10 @@
 
         <TextView android:id="@+id/problem" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/problem" android:textSize="15sp" android:visibility="gone" />
 
-        <Button android:id="@+id/test" style="@style/Main" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/try_it" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp">
+            <Button android:id="@+id/next_voice" style="@style/Second" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:enabled="false" android:text="@string/next_voice" />
+            <Button android:id="@+id/test" style="@style/Main" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/try_it" />
+        </LinearLayout>
         <Button android:id="@+id/normal" style="@style/Second" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/normal" />
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:lineSpacingMultiplier="1.15" android:text="@string/voice_note" android:textColor="@color/soft" android:textSize="15sp" />

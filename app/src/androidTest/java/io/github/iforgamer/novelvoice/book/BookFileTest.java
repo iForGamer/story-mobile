@@ -224,6 +224,8 @@ public class BookFileTest {
     @Test public void theSearchQuestion() {
         String link = FindPrompt.write(" 【和白月光在一起后】 https://b23.tv/abc ");
         assertTrue(link.contains("和白月光在一起后") && link.contains("Open it if you can"));
-        assertTrue(!FindPrompt.write("A boy reborn in high school").contains("The link goes to"));
+        String story = FindPrompt.write("A boy reborn in high school");
+        assertTrue(!story.contains("The link goes to"));
+        assertTrue(story.contains("<clues>\nA boy reborn in high school\n</clues>\n\nHow to search:\n1. "));
     }
 }

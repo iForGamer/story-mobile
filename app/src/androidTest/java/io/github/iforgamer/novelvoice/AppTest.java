@@ -409,7 +409,7 @@ public class AppTest {
 
     @Test public void skipsChapters() throws Exception {
         List<Chapter> story = chapters(3, 600, "Hello.");
-        story.addAll(chapters(1, 40000, "Hello."));
+        story.addAll(chapters(1, 63000, "Hello.")); // too long for the same episode
         voice.setSpeed(200);
         String id = library.add("Skip", story).id;
         library.queue(id, List.of(1, 2));

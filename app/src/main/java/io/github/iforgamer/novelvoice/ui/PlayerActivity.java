@@ -90,6 +90,9 @@ public class PlayerActivity extends Activity {
         }));
         findViewById(R.id.back).setOnClickListener(v -> act(() -> player.skip(PlayerService.BACK_MS)));
         findViewById(R.id.forward).setOnClickListener(v -> act(() -> player.skip(PlayerService.FORWARD_MS)));
+        findViewById(R.id.next_chapter).setOnClickListener(v -> chapter(1));
+        findViewById(R.id.previous_chapter).setOnClickListener(v -> chapter(-1));
+        findViewById(R.id.chapter_list).setOnClickListener(v -> askChapter());
         speed.setOnClickListener(v -> act(this::askSpeed));
         sleep.setOnClickListener(v -> act(this::askSleep));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -289,6 +292,11 @@ public class PlayerActivity extends Activity {
         }
         if (player.playing()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        TextView chapter = findViewById(R.id.chapter);
+        int now = player.chapter();
+        String title = now < 0 ? "" : player.chapters().get(now).text;
+        if (!title.contentEquals(chapter.getText())) chapter.setText(title);
+        chapter.setVisibility(title.isEmpty() ? View.GONE : View.VISIBLE);
         follow(player.position() / 1000.0);
     }
 
@@ -323,6 +331,31 @@ public class PlayerActivity extends Activity {
     }
 
     // --- ask ---------------------------------------------------------------------------
+
+    private void chapter(int by) {
+        if (player == null) return;
+        scrolledAt = -LEAVE_ALONE;
+        if (!player.goChapter(by)) {
+            Toast.makeText(this, by > 0 ? "This is the last chapter with audio" : "This is the first chapter with audio",
+                    Toast.LENGTH_SHORT).show();
+        }
+        show();
+    }
+
+    private void askChapter() {
+        if (player == null || player.chapters().isEmpty()) return;
+        List<Line> chapters = player.chapters();
+        String[] names = new String[chapters.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = chapters.get(i).text + "\n" + MainActivity.time((int) chapters.get(i).start);
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.chapters)
+                .setSingleChoiceItems(names, player.chapter(), (dialog, i) -> {
+                    dialog.dismiss();
+                    scrolledAt = -LEAVE_ALONE;
+                    act(() -> player.seek((int) Math.ceil(chapters.get(i).start * 1000)));
+                }).show();
+    }
 
     private void askSpeed() {
         String[] names = new String[SPEEDS.length];

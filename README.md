@@ -32,9 +32,14 @@ In the player, **Bookmark** saves a moment. **Places** lists the bookmarks, and 
 places where you stopped or jumped away. **Search** finds text in the whole novel and plays
 from there. The menu also has the text size, and light or dark colors.
 
-The menu of the main screen can **save a backup**: one zip with the novels, positions,
-bookmarks, word fixes and settings, but not the audio. Open that zip to restore it. If the
-audio files are on the phone, choose their folder, and the app finds them by their names.
+**Previous** and **Next** go from chapter to chapter, also with the buttons of headphones and
+the car. A tap on the chapter's name between them shows the list.
+
+**Backup**, in the menu of the main screen, saves the novels, positions, bookmarks, word
+fixes and settings in one zip, but not the audio. It can do that by itself, from every 6
+hours to every week, and keeps as many as you choose. The backups go into `backup` inside
+the audio folder, or into any folder you choose. After a restore on another phone, choose
+the audio folder, and the app finds the files by their names.
 
 To delete audio, select episodes and press **Delete**. The menu of a novel can also delete
 everything you heard, once or always. The text stays. Tap an episode that is waiting or
@@ -99,6 +104,7 @@ variables, Actions**, add two repository secrets:
 | `book/Cleaner` | Removes notes that aren't story, and repeated titles |
 | `audio/Loudness` | Makes the voice as loud as music |
 | `Backup` | Everything but the audio in one zip, and back |
+| `BackupFolder`, `BackupJob` | Where the backups are, and the automatic ones |
 | `book/Place` | A bookmark, or where you stopped |
 | `book/Fixes` | How words are said, and lines to leave out everywhere |
 | `book/Dialogue` | Finds what characters say, by the quotation marks |

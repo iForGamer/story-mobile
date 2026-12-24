@@ -63,6 +63,17 @@ public final class Line {
         return lines;
     }
 
+    /** Only the titles: where the chapters of an episode start. */
+    public static List<Line> chapters(List<Line> lines) {
+        List<Line> chapters = new ArrayList<>();
+        for (Line line : lines) {
+            Line last = chapters.isEmpty() ? null : chapters.get(chapters.size() - 1);
+            // A title can have two lines.
+            if (line.title && (last == null || line.start - last.start > 4)) chapters.add(line);
+        }
+        return chapters;
+    }
+
     /** The line that is read at this moment. */
     public static int at(List<Line> lines, double second) {
         int low = 0, high = lines.size() - 1;

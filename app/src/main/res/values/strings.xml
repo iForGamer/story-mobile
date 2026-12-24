@@ -84,8 +84,19 @@
     <string name="like_phone">Like the phone</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
-    <string name="save_backup">Save a backup</string>
     <string name="restore_backup">Restore a backup</string>
     <string name="restore">Restore</string>
     <string name="restore_question">Restore this backup? Novels with the same title get the text, places and word fixes from the backup. Audio on this phone stays, and so do your other novels.</string>
+    <string name="backup">Backup</string>
+    <string name="backup_note">A backup has your novels, positions, bookmarks, word fixes and settings. The audio is not in it.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="how_often">Automatic backup</string>
+    <string name="how_many">How many to keep</string>
+    <string name="backup_folder_note">Backups go into a folder named backup, inside your audio folder. While you use Music for the audio, they go into Documents, because Android allows only audio in Music. Or choose any other folder.</string>
+    <string name="usual_folder">Use the usual one</string>
+    <string name="other_file">Choose another file</string>
+    <string name="tap_to_restore">Tap to restore</string>
+    <string name="chapters">Chapters</string>
+    <string name="next_chapter">Next chapter</string>
+    <string name="previous_chapter">Previous chapter</string>
 </resources>

@@ -21,17 +21,15 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.Background;
 import io.github.iforgamer.novelvoice.Backup;
+import io.github.iforgamer.novelvoice.BackupJob;
 import io.github.iforgamer.novelvoice.MakerService;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.SaveFolder;
@@ -44,7 +42,7 @@ import io.github.iforgamer.novelvoice.player.PlayerService;
 
 /** The list of novels. New ones come from a file. */
 public class MainActivity extends Activity {
-    private static final int PICK_FILE = 1, PICK_NOVEL = 2, PICK_FOLDER = 3, SAVE_BACKUP = 4;
+    private static final int PICK_FILE = 1, PICK_NOVEL = 2, PICK_FOLDER = 3;
 
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private final Repeat refresh = new Repeat(this::show);
@@ -73,28 +71,19 @@ public class MainActivity extends Activity {
         list.setOnItemClickListener((parent, view, position, id) -> openBook(books.get(position).id));
         if (state == null) takeSharedFile(getIntent());
         if (library.waiting() > 0) MakerService.start(this); // it was interrupted
+        BackupJob.plan(this);
+        background.execute(() -> BackupJob.run(getApplicationContext(), System.currentTimeMillis()));
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, R.string.save_backup, 0, R.string.save_backup);
-        menu.add(0, R.string.restore_backup, 1, R.string.restore_backup);
+        menu.add(R.string.backup);
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == R.string.save_backup) {
-            String day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
-            try {
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("application/zip").putExtra(Intent.EXTRA_TITLE, "Novel Voice backup " + day + ".zip"), SAVE_BACKUP);
-            } catch (ActivityNotFoundException e) {
-                tell("This phone has no app for choosing files.");
-            }
-        } else if (item.getItemId() == R.string.restore_backup) {
-            pickFile(); // it knows our backups
-        }
+        startActivity(new Intent(this, BackupActivity.class));
         return true;
     }
 
@@ -212,14 +201,6 @@ public class MainActivity extends Activity {
             List<BookFile.Found> chosen = new ArrayList<>();
             for (int i = 0; i < keys.length; i++) chosen.add(new BookFile.Found(keys[i], titles[i], 0));
             add(opened(), chosen);
-        }
-        if (request == SAVE_BACKUP) {
-            Uri target = data.getData();
-            inBackground(() -> {
-                Backup.save(this, library, target);
-                return () -> tell("Backup saved. Keep it somewhere else too, such as your cloud storage. "
-                        + "The audio files aren't in it.");
-            });
         }
         if (request == PICK_FOLDER) {
             try {

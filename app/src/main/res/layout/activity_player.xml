@@ -5,7 +5,14 @@
     android:orientation="vertical">
 
     <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:paddingHorizontal="20dp" android:textColor="@color/soft" android:textSize="14sp" />
-    <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingBottom="8dp" android:textColor="@color/ink" android:textSize="20sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:paddingBottom="4dp">
+        <Button android:id="@+id/previous_chapter" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/previous_chapter" android:text="@string/previous" />
+        <LinearLayout android:id="@+id/chapter_list" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="?android:attr/selectableItemBackground" android:gravity="center" android:minHeight="52dp" android:orientation="vertical">
+            <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="1" android:textColor="@color/ink" android:textSize="17sp" android:textStyle="bold" />
+            <TextView android:id="@+id/chapter" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="1" android:textColor="@color/accent" android:textSize="14sp" />
+        </LinearLayout>
+        <Button android:id="@+id/next_chapter" style="@style/Small" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="@string/next_chapter" android:text="@string/next" />
+    </LinearLayout>
     <TextView android:id="@+id/problem" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="20dp" android:paddingBottom="8dp" android:textColor="@color/problem" android:textSize="15sp" android:visibility="gone" />
 
     <ListView

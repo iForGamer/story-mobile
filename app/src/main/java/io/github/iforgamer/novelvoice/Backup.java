@@ -14,7 +14,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -29,11 +32,33 @@ import io.github.iforgamer.novelvoice.book.Library;
  */
 public final class Backup {
     private static final String SETTINGS = "novel-voice-settings.json";
+    static final String NAME = "Novel Voice ", AUTOMATIC = "auto ";
     private static final String[] GROUPS = {"voice", "player"};
 
     private Backup() {}
 
-    public static void save(Context context, Library library, Uri target) throws IOException {
+    /** Makes a backup in the backup folder and returns its name. */
+    public static synchronized String make(Context context, Library library, boolean automatic) throws IOException {
+        BackupFolder folder = new BackupFolder(context);
+        String name = NAME + (automatic ? AUTOMATIC : "")
+                + new SimpleDateFormat("yyyy-MM-dd HH-mm-ss", Locale.ROOT).format(new Date()) + ".zip";
+        Uri target = folder.create(name);
+        try {
+            save(context, library, target);
+        } catch (IOException | RuntimeException e) {
+            folder.delete(target); // half a backup is worse than none
+            throw new IOException("The backup couldn't be written. Is the phone full?", e);
+        }
+        if (automatic) { // only now, when the new one is complete
+            int count = 0;
+            for (BackupFolder.Item item : folder.list()) {
+                if (item.name.startsWith(NAME + AUTOMATIC) && ++count > folder.keep()) folder.delete(item.address);
+            }
+        }
+        return name;
+    }
+
+    private static void save(Context context, Library library, Uri target) throws IOException {
         try (OutputStream out = context.getContentResolver().openOutputStream(target, "wt")) {
             if (out == null) throw new IOException("The backup couldn't be saved there");
             try (ZipOutputStream zip = new ZipOutputStream(out)) {

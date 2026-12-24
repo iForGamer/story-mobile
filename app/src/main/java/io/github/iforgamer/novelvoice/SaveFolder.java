@@ -44,7 +44,7 @@ public final class SaveFolder {
         saved = context.getSharedPreferences("folder", Context.MODE_PRIVATE);
     }
 
-    private Uri chosen() {
+    Uri chosen() {
         String address = saved.getString("address", "");
         return address.isEmpty() ? null : Uri.parse(address);
     }
@@ -52,7 +52,10 @@ public final class SaveFolder {
     /** The name to show. */
     public String name() {
         Uri folder = chosen();
-        if (folder == null) return "Music";
+        return folder == null ? "Music" : name(folder);
+    }
+
+    static String name(Uri folder) {
         String path = DocumentsContract.getTreeDocumentId(folder); // primary:Audiobooks/Novels
         String last = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf(':')) + 1);
         return last.isEmpty() ? "Phone" : last;
@@ -115,7 +118,7 @@ public final class SaveFolder {
         }
     }
 
-    private Uri child(Uri tree, Uri folder, String name, boolean directory) {
+    Uri child(Uri tree, Uri folder, String name, boolean directory) {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(folder));
         String[] columns = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE};
         try (Cursor cursor = files.query(children, columns, null, null, null)) {

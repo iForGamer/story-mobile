@@ -2,6 +2,8 @@ package io.github.iforgamer.novelvoice;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -40,6 +42,7 @@ import io.github.iforgamer.novelvoice.book.Place;
 import io.github.iforgamer.novelvoice.player.PlayerMemory;
 import io.github.iforgamer.novelvoice.player.PlayerService;
 import io.github.iforgamer.novelvoice.ui.BackgroundActivity;
+import io.github.iforgamer.novelvoice.ui.BackupActivity;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
 import io.github.iforgamer.novelvoice.ui.ChapterActivity;
 import io.github.iforgamer.novelvoice.ui.ChooseActivity;
@@ -353,8 +356,15 @@ public class AppTest {
         library.listened(id, 1, 33, false);
         String audio = episode(id, 1).audio;
         File file = new File(app.getCacheDir(), "backup.zip");
-        file.createNewFile();
-        Backup.save(app, library, Uri.fromFile(file));
+        new BackupFolder(app).setEvery(0);
+        String name = Backup.make(app, library, false);
+        BackupFolder.Item item = null;
+        for (BackupFolder.Item i : new BackupFolder(app).list()) if (i.name.equals(name)) item = i;
+        assertNotNull(item);
+        try (java.io.InputStream in = app.getContentResolver().openInputStream(item.address);
+             FileOutputStream out = new FileOutputStream(file)) {
+            BookFile.copy(in, out);
+        }
         assertTrue(Backup.is(file));
         library.delete(id);
         voice.setSpeed(100);
@@ -365,6 +375,71 @@ public class AppTest {
         file.delete();
         open(MainActivity.class, null);
         picture("restored");
+    }
+
+    @Test public void backsUpByItself() throws Exception {
+        BackupFolder folder = new BackupFolder(app);
+        for (BackupFolder.Item i : folder.list()) app.getContentResolver().delete(i.address, null, null);
+        folder.setEvery(12);
+        folder.setKeep(2);
+        BackupJob.plan(app);
+        android.app.job.JobInfo job = app.getSystemService(android.app.job.JobScheduler.class).getPendingJob(1);
+        assertEquals(12 * 3_600_000L, job.getIntervalMillis());
+        long now = System.currentTimeMillis() + 1_000_000_000L; // long after any backup of another test
+        BackupJob.run(app, now);
+        assertEquals(0, folder.list().size()); // nothing to save
+        library.add("Kept", chapters(1, 1500, "Hello."));
+        String mine = Backup.make(app, library, false);
+        for (int i = 0; i < 4; i++) {
+            SystemClock.sleep(1100); // the names have seconds
+            BackupJob.run(app, now + i * 12 * 3_600_000L);
+            BackupJob.run(app, now + i * 12 * 3_600_000L + 60_000); // too early, so nothing
+        }
+        assertEquals("", folder.problem());
+        List<String> names = new ArrayList<>();
+        for (BackupFolder.Item i : folder.list()) names.add(i.name);
+        assertEquals(names.toString(), 3, names.size()); // two automatic ones, and mine
+        assertEquals(mine, names.get(2));
+        open(BackupActivity.class, null);
+        picture("backup");
+        folder.setEvery(0);
+        BackupJob.plan(app);
+        assertNull(app.getSystemService(android.app.job.JobScheduler.class).getPendingJob(1));
+    }
+
+    @Test public void skipsChapters() throws Exception {
+        List<Chapter> story = chapters(3, 600, "Hello.");
+        story.addAll(chapters(1, 40000, "Hello."));
+        voice.setSpeed(200);
+        String id = library.add("Skip", story).id;
+        library.queue(id, List.of(1, 2));
+        MakerService.start(app);
+        waitFor("the audio", () -> library.waiting() == 0);
+        assertEquals(episode(id, 2).error, State.DONE, episode(id, 2).state);
+        List<io.github.iforgamer.novelvoice.book.Line> chapters =
+                io.github.iforgamer.novelvoice.book.Line.chapters(library.lines(id, episode(id, 1)));
+        assertEquals(3, chapters.size());
+        Activity player = phone.startActivitySync(new Intent(app, PlayerActivity.class)
+                .putExtra(PlayerActivity.BOOK, id).putExtra(PlayerActivity.EPISODE, 1)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        waitFor("chapter 1", () -> text(player, R.id.chapter).equals("Chapter 1."));
+        SystemClock.sleep(1500);
+        click(player, R.id.next_chapter);
+        waitFor("chapter 2", () -> text(player, R.id.chapter).equals("Chapter 2."));
+        click(player, R.id.next_chapter);
+        waitFor("chapter 3", () -> text(player, R.id.chapter).equals("Chapter 3."));
+        picture("chapters");
+        click(player, R.id.previous_chapter);
+        waitFor("chapter 2 again", () -> text(player, R.id.chapter).equals("Chapter 2."));
+        click(player, R.id.next_chapter);
+        SystemClock.sleep(500);
+        click(player, R.id.next_chapter); // over the end of the episode
+        waitFor("episode 2", () -> text(player, R.id.name).startsWith("2."));
+        SystemClock.sleep(1500);
+        click(player, R.id.previous_chapter);
+        waitFor("the last chapter of episode 1", () -> text(player, R.id.name).startsWith("1.")
+                && text(player, R.id.chapter).equals("Chapter 3."));
+        PlayerService.close(app);
     }
 
     @Test public void choosesFromAZipWithSeveralEpubs() throws Exception {

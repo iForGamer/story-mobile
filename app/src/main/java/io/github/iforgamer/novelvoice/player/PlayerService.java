@@ -23,15 +23,18 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 import io.github.iforgamer.novelvoice.App;
 import io.github.iforgamer.novelvoice.R;
 import io.github.iforgamer.novelvoice.SaveFolder;
 import io.github.iforgamer.novelvoice.book.Library;
+import io.github.iforgamer.novelvoice.book.Line;
 import io.github.iforgamer.novelvoice.ui.PlayerActivity;
 
 /**
@@ -68,6 +71,8 @@ public class PlayerService extends Service {
     private AudioFocusRequest focus;
     private MediaSession session;
     private MediaPlayer media;
+    private List<Line> chapters = new ArrayList<>();
+    private long jumpedAt = -FAR;
     private LoudnessEnhancer louder;
     private Library.Book book;
     private Library.Episode episode;
@@ -210,6 +215,7 @@ public class PlayerService extends Service {
         }
         boolean same = id.equals(memory.lastBook()) && number == memory.lastEpisode();
         startAt = Math.max(0, episode.position * 1000 - (same ? memory.goBack(System.currentTimeMillis()) : 0));
+        chapters = Line.chapters(library.lines(id, episode));
         memory.setLast(id, number);
         memory.setStopped(System.currentTimeMillis());
         problem = "";
@@ -294,7 +300,11 @@ public class PlayerService extends Service {
 
     public void seek(int position) {
         int to = Math.max(0, Math.min(duration(), position));
-        if (Math.abs(to - position()) > FAR) rememberPlace(false); // a wrong tap must not lose your place
+        long now = SystemClock.elapsedRealtime();
+        if (Math.abs(to - position()) > FAR) { // a wrong tap must not lose your place
+            if (now - jumpedAt > FAR) rememberPlace(false); // only the first of many jumps
+            jumpedAt = now;
+        }
         startAt = to;
         if (ready) media.seekTo(to, MediaPlayer.SEEK_CLOSEST);
         savePosition(to);
@@ -333,6 +343,46 @@ public class PlayerService extends Service {
         Library.Episode other = now == null ? null : now.episode(episode.number + by);
         if (other == null || other.audio.isEmpty()) return false;
         load(now.id, other.number, start);
+        return true;
+    }
+
+    /** Where the chapters of this episode start. Empty when they have no titles. */
+    public List<Line> chapters() {
+        return chapters;
+    }
+
+    /** The chapter that is read now, or -1. */
+    public int chapter() {
+        return chapters.isEmpty() ? -1 : Line.at(chapters, position() / 1000.0);
+    }
+
+    /** Goes to the next chapter, or to the start of this one and then to the one before. */
+    public boolean goChapter(int by) {
+        if (episode == null) return false;
+        int now = chapter();
+        if (by > 0) {
+            if (now >= 0 && now + 1 < chapters.size()) {
+                seek((int) Math.ceil(chapters.get(now + 1).start * 1000));
+                return true;
+            }
+            if (!go(1, wanted)) return false;
+            seek(0);
+            return true;
+        }
+        int start = now < 0 ? 0 : (int) Math.ceil(chapters.get(now).start * 1000);
+        if (position() - start > 5000) {
+            seek(start);
+            return true;
+        }
+        if (now > 0) {
+            seek((int) Math.ceil(chapters.get(now - 1).start * 1000));
+            return true;
+        }
+        if (!go(-1, wanted)) {
+            seek(0);
+            return false;
+        }
+        seek(chapters.isEmpty() ? 0 : (int) Math.ceil(chapters.get(chapters.size() - 1).start * 1000));
         return true;
     }
 
@@ -488,10 +538,10 @@ public class PlayerService extends Service {
             skip(FORWARD_MS);
         }
         @Override public void onSkipToNext() {
-            go(1, wanted);
+            goChapter(1);
         }
         @Override public void onSkipToPrevious() {
-            if (position() > 5000 || !go(-1, wanted)) seek(0);
+            goChapter(-1);
         }
     };
 

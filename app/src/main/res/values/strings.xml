@@ -31,7 +31,7 @@
     <string name="copy_prompt">Copy</string>
     <string name="copied">Copied</string>
     <string name="send_prompt">Send to an app</string>
-    <string name="find_note">This writes a question for an AI app that can search the web, such as Gemini. A link alone is often not enough, because many AI apps can\'t open Bilibili or TikTok. What helps most: the names, the first scene, and a few Chinese sentences from the subtitles. You can also add screenshots of the subtitles in the AI app. In YouTube, Bilibili or TikTok you can also press Share and choose Novel Voice.</string>
+    <string name="find_note">This writes a question for an AI app that can search the web, such as Gemini. A video file works best: Gemini can listen to the first minutes itself. Save the video or record the screen for 2 or 3 minutes, and add it here, or share it to Novel Voice from your gallery. Without a video, write the names, the first scene, and a few Chinese sentences from the subtitles. A link alone is often not enough.</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="sleep">Sleep timer</string>
@@ -100,4 +100,6 @@
     <string name="chapters">Chapters</string>
     <string name="next_chapter">Next chapter</string>
     <string name="previous_chapter">Previous chapter</string>
+    <string name="attach">Add a video or pictures</string>
+    <string name="also_copied">The question is copied too. If the app shows only the file, paste it there.</string>
 </resources>

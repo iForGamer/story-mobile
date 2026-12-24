@@ -46,6 +46,7 @@ import io.github.iforgamer.novelvoice.ui.BackupActivity;
 import io.github.iforgamer.novelvoice.ui.BookActivity;
 import io.github.iforgamer.novelvoice.ui.ChapterActivity;
 import io.github.iforgamer.novelvoice.ui.ChooseActivity;
+import io.github.iforgamer.novelvoice.ui.FindActivity;
 import io.github.iforgamer.novelvoice.ui.FixesActivity;
 import io.github.iforgamer.novelvoice.ui.MainActivity;
 import io.github.iforgamer.novelvoice.ui.PlacesActivity;
@@ -444,6 +445,38 @@ public class AppTest {
         waitFor("the last chapter of episode 1", () -> text(player, R.id.name).startsWith("1.")
                 && text(player, R.id.chapter).equals("Chapter 3."));
         PlayerService.close(app);
+    }
+
+    @Test public void aSharedVideoGoesWithTheQuestion() throws Exception {
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "story.mp4");
+        values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+        Uri video = app.getContentResolver().insert(
+                android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+        try {
+            Intent share = new Intent(Intent.ACTION_SEND).setType("video/mp4").setPackage(app.getPackageName());
+            assertEquals(FindActivity.class.getName(), app.getPackageManager().resolveActivity(share, 0).activityInfo.name);
+            Activity screen = phone.startActivitySync(share.setClass(app, FindActivity.class)
+                    .putExtra(Intent.EXTRA_STREAM, video).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            assertTrue(screen.findViewById(R.id.send).isEnabled());
+            assertTrue(text(screen, R.id.prompt).contains("Start with the attached file"));
+            assertEquals("Take away 1 file", text(screen, R.id.attach));
+            picture("find");
+            click(screen, R.id.attach);
+            assertFalse(screen.findViewById(R.id.send).isEnabled());
+
+            Intent one = FindActivity.question(app, "Which novel?", new ArrayList<>(List.of(video)));
+            assertEquals("video/mp4", one.getType());
+            assertEquals(video, one.getParcelableExtra(Intent.EXTRA_STREAM));
+            assertEquals("Which novel?", one.getStringExtra(Intent.EXTRA_TEXT));
+            assertEquals(video, one.getClipData().getItemAt(0).getUri());
+            assertTrue((one.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+            Intent two = FindActivity.question(app, "Which novel?", new ArrayList<>(List.of(video, video)));
+            assertEquals(Intent.ACTION_SEND_MULTIPLE, two.getAction());
+            assertEquals("text/plain", FindActivity.question(app, "x", new ArrayList<>()).getType());
+        } finally {
+            app.getContentResolver().delete(video, null, null);
+        }
     }
 
     @Test public void choosesFromAZipWithSeveralEpubs() throws Exception {

@@ -53,7 +53,8 @@ works with the screen off, with headphone buttons and in the car. The files also
 other player.
 
 **Find a novel** writes a question for an AI app that can search the web, from a link, a
-title or a description. In a video app you can also press Share and choose it.
+title, a description, or a video file. In a video app or the gallery you can also press Share
+and choose it. The video goes to the AI app together with the question.
 
 Some books put a whole part, or everything, in one page. The app cuts it at the places in
 the table of contents, at lines such as "Chapter 5", or at headings. What is still much

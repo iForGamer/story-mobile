@@ -32,7 +32,15 @@ public final class FindPrompt {
 
     /** The text can be a link, a title, what you remember, or what a video app shares. */
     public static String write(String about) {
+        return write(about, false);
+    }
+
+    /** `attached`: the video, a recording or pictures of it go with the question. */
+    public static String write(String about, boolean attached) {
         about = about.trim();
+        if (attached) {
+            about = ("The attached file: the video that tells the story, or a part of it.\n" + about).trim();
+        }
         Matcher link = LINK.matcher(about);
         String video = link.find()
                 ? "The link goes to a video that tells the story. Open it if you can, and use its title, description, "
@@ -40,6 +48,9 @@ public final class FindPrompt {
                 : "";
         return "Find the written Chinese web novel behind these clues, and find out if I can read it in English. "
                 + "Search the web for every step. Don't answer from memory.\n\n"
-                + "<clues>\n" + about + "\n</clues>\n\n" + video + STEPS;
+                + "<clues>\n" + about + "\n</clues>\n\n"
+                + (attached ? "Start with the attached file. Write down the first Chinese sentences exactly as they are "
+                + "spoken or shown in the subtitles, before you search. They are the best clue. If you can't hear or "
+                + "read the file, say so.\n\n" : "") + video + STEPS;
     }
 }

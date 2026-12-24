@@ -76,8 +76,9 @@ public class BookActivity extends Activity {
         ListView list = findViewById(R.id.episodes);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> tap(book.episodes.get(position)));
+        int here = here();
         for (Episode e : book.episodes) {
-            if (e.state != State.DONE) {
+            if (here > 0 ? e.number == here : e.state != State.DONE) {
                 list.setSelection(Math.max(0, book.episodes.indexOf(e) - 1));
                 break;
             }
@@ -100,6 +101,14 @@ public class BookActivity extends Activity {
     protected void onStop() {
         refresh.stop();
         super.onStop();
+    }
+
+    /** The episode where you stopped in this novel, or 0. */
+    private int here() {
+        int last = new PlayerMemory(this).lastEpisodeOf(book.id);
+        if (last > 0) return last;
+        for (Episode e : book.episodes) if (e.position > 5) last = e.number; // from an older version
+        return last;
     }
 
     private static boolean busy(Episode e) {
@@ -273,7 +282,7 @@ public class BookActivity extends Activity {
 
     // --- the rows ------------------------------------------------------------------
 
-    private static String minutes(int seconds) {
+    static String minutes(int seconds) {
         return Math.max(1, Math.round(seconds / 60f)) + " min";
     }
 
@@ -300,8 +309,10 @@ public class BookActivity extends Activity {
             Episode e = book.episodes.get(i);
             TextView state = row.findViewById(R.id.state);
             ((TextView) row.findViewById(R.id.name)).setText(e.number + ". " + e.chapters());
-            state.setText(state(e));
-            state.setTextColor(getColor(e.state == State.FAILED ? R.color.problem : R.color.soft));
+            boolean here = e.number == here() && e.state == State.DONE && (e.position > 5 || !e.heard);
+            state.setText(!here ? state(e) : e.position > 5
+                    ? "You stopped here, at " + MainActivity.time(e.position) + ", " + state(e) : "Next to hear, " + minutes(e.seconds));
+            state.setTextColor(getColor(e.state == State.FAILED ? R.color.problem : here ? R.color.accent : R.color.soft));
             CheckBox check = row.findViewById(R.id.check);
             check.setChecked(chosen.contains(e.number));
             check.setEnabled(!busy(e));

@@ -270,6 +270,14 @@ public class AppTest {
         phone.runOnMainSync(player::finish);
         Activity main = open(MainActivity.class, null);
         assertEquals(View.VISIBLE, main.findViewById(R.id.resume).getVisibility());
+        assertTrue(text(main, R.id.resume), text(main, R.id.resume).contains(" left\nPlayer"));
+        Activity book = open(BookActivity.class, id);
+        String row = ((TextView) ((ListView) book.findViewById(R.id.episodes)).getChildAt(0)
+                .findViewById(R.id.state)).getText().toString();
+        assertTrue(row, row.startsWith("You stopped here, at 1:"));
+        long now = System.currentTimeMillis();
+        assertEquals(0, PlayerMemory.goBack(now - 60_000, now));
+        assertEquals(20_000, PlayerMemory.goBack(now - 3 * 3_600_000, now));
         picture("continue");
     }
 

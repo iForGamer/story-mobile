@@ -35,7 +35,7 @@ recording to cancel only that one.
 The voice is made about as loud as music, because voice apps record quietly.
 
 Tap a finished episode to play it. The text follows the voice, a tap on a paragraph jumps
-there, and it remembers where you stopped. It has a speed setting and a sleep timer, and it
+there, and it remembers where you stopped. After a long break it goes back a few seconds. It has a speed setting and a sleep timer, and it
 works with the screen off, with headphone buttons and in the car. The files also play in any
 other player.
 

@@ -38,6 +38,25 @@ public final class PlayerMemory {
     }
 
     void setLast(String book, int episode) {
-        saved.edit().putString("book", book).putInt("episode", episode).apply();
+        saved.edit().putString("book", book).putInt("episode", episode).putInt("episode of " + book, episode).apply();
+    }
+
+    /** The episode of this novel that you heard last, or 0. */
+    public int lastEpisodeOf(String book) {
+        return saved.getInt("episode of " + book, book.equals(lastBook()) ? lastEpisode() : 0);
+    }
+
+    void setStopped(long time) {
+        saved.edit().putLong("stopped", time).apply();
+    }
+
+    /** After a long break, go back a little, to find the way into the story again. */
+    int goBack(long now) {
+        return goBack(saved.getLong("stopped", now), now);
+    }
+
+    public static int goBack(long stopped, long now) {
+        long minutes = (now - stopped) / 60_000;
+        return minutes < 5 ? 0 : minutes < 60 ? 10_000 : minutes < 24 * 60 ? 20_000 : 30_000;
     }
 }

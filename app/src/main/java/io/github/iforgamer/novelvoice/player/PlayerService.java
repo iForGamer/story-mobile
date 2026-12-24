@@ -201,9 +201,11 @@ public class PlayerService extends Service {
             wanted = false;
             return;
         }
+        boolean same = id.equals(memory.lastBook()) && number == memory.lastEpisode();
+        startAt = Math.max(0, episode.position * 1000 - (same ? memory.goBack(System.currentTimeMillis()) : 0));
         memory.setLast(id, number);
+        memory.setStopped(System.currentTimeMillis());
         problem = "";
-        startAt = episode.position * 1000;
         wanted = start;
         media = new MediaPlayer();
         media.setAudioAttributes(focus.getAudioAttributes());
@@ -254,6 +256,8 @@ public class PlayerService extends Service {
             if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 wanted = false; // during a phone call
             } else {
+                int back = media.isPlaying() ? 0 : memory.goBack(System.currentTimeMillis());
+                if (back > 0) seek(position() - back);
                 media.start();
                 media.setPlaybackParams(media.getPlaybackParams().setSpeed(memory.speed()));
                 session.setActive(true);
@@ -411,6 +415,7 @@ public class PlayerService extends Service {
     private void savePosition(int position) {
         if (episode == null) return;
         episode.position = position / 1000;
+        memory.setStopped(System.currentTimeMillis());
         library.listened(book.id, episode.number, position / 1000, false);
     }
 

@@ -14,6 +14,8 @@ import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.iforgamer.novelvoice.audio.EpisodeMaker;
 import io.github.iforgamer.novelvoice.audio.Speaker;
@@ -33,8 +35,8 @@ public class MakerService extends Service {
     private static final int DONE_ID = 2;
     private static final int GIVE_UP_AFTER = 2; // failed episodes in a row
 
-    /** The user doesn't want this episode any more, so its recordings can go. "Stop" keeps them. */
-    private static volatile String cancelled = "";
+    /** The user doesn't want these episodes any more, so their recordings can go. "Stop" keeps them. */
+    private static final Set<String> cancelled = ConcurrentHashMap.newKeySet();
 
     private Library library;
     private Thread worker;
@@ -50,7 +52,7 @@ public class MakerService extends Service {
 
     /** Takes one episode out of the queue and deletes what was recorded of it. */
     public static void cancel(Library library, String id, int number) throws IOException {
-        cancelled = id + "/" + number;
+        cancelled.add(id + "/" + number);
         library.cancel(id, number);
     }
 
@@ -120,7 +122,7 @@ public class MakerService extends Service {
             } catch (InterruptedException e) {
                 Log.i(TAG, "Stopped");
                 boolean gone = library.book(job.book.id) == null;
-                if (gone || cancelled.equals(job.book.id + "/" + job.episode.number)) deletePieces();
+                if (cancelled.remove(job.book.id + "/" + job.episode.number) || gone) deletePieces();
             } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "Episode failed", e);
                 failed++;
@@ -144,6 +146,7 @@ public class MakerService extends Service {
     private void make(Library.Job job) throws IOException, InterruptedException {
         String id = job.book.id;
         int number = job.episode.number;
+        cancelled.remove(id + "/" + number); // from an earlier time
         String name = job.book.title + ", episode " + number;
         int[] shown = {-1};
         EpisodeMaker.Progress progress = percent -> {

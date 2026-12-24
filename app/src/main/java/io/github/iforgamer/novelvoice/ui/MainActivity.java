@@ -105,6 +105,11 @@ public class MainActivity extends Activity {
         ((Button) findViewById(R.id.folder)).setText("Folder: " + new SaveFolder(this).name());
     }
 
+    static String time(int seconds) {
+        return seconds < 3600 ? String.format(java.util.Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+                : String.format(java.util.Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    }
+
     /** The button that goes back to where you stopped. */
     private void showResume() {
         PlayerMemory memory = new PlayerMemory(this);
@@ -113,7 +118,9 @@ public class MainActivity extends Activity {
         for (Library.Book book : books) {
             Library.Episode episode = book.id.equals(memory.lastBook()) ? book.episode(memory.lastEpisode()) : null;
             if (episode == null || episode.audio.isEmpty()) continue;
-            resume.setText("Continue: episode " + episode.number + " of " + book.title);
+            String place = episode.position > 5 ? " at " + time(episode.position) + ", "
+                    + BookActivity.minutes(episode.seconds - episode.position) + " left" : "";
+            resume.setText("Continue episode " + episode.number + place + "\n" + book.title);
             resume.setOnClickListener(v -> startActivity(new Intent(this, PlayerActivity.class)
                     .putExtra(PlayerActivity.BOOK, book.id).putExtra(PlayerActivity.EPISODE, episode.number)
                     .putExtra(PlayerActivity.START, true)));

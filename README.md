@@ -135,5 +135,10 @@ a crash or a restart it continues with the next piece.
 ## Tests
 
 `app/src/androidTest` runs on an emulator, not on your own phone, because it empties the
-list of novels. It has its own voice app that "speaks" tones. See `TestRunner`. The tests of
-the reader, the library and the episode maker passed on a computer. `AppTest` has not run yet.
+list of novels. It has its own voice app that "speaks" tones. See `TestRunner`. GitHub runs
+all of them after every push, and publishes a new version only when they pass.
+
+## How it was made
+
+I chose the features and tested each version on my own phone and tablet. Claude, an AI
+assistant, wrote most of the code.

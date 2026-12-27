@@ -97,7 +97,6 @@ public class FindActivity extends Activity {
         Intent question = question(this, prompt(), attached);
         if (!attached.isEmpty()) { // some apps take only the file, and leave the text out
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Search", prompt()));
-            Toast.makeText(this, R.string.also_copied, Toast.LENGTH_LONG).show();
         }
         try {
             startActivity(Intent.createChooser(question, null));
@@ -153,6 +152,8 @@ public class FindActivity extends Activity {
 
     private void show() {
         boolean empty = about.getText().toString().trim().isEmpty() && attached.isEmpty();
+        // Shown before the other app opens: a short message would be hidden behind it.
+        findViewById(R.id.copied_note).setVisibility(attached.isEmpty() ? View.GONE : View.VISIBLE);
         ((Button) findViewById(R.id.attach)).setText(attached.isEmpty() ? getString(R.string.attach)
                 : "Take away " + MainActivity.count(attached.size(), "file"));
         findViewById(R.id.copy).setEnabled(!empty);

@@ -26,6 +26,8 @@ public final class FindPrompt {
             + "\n"
             + "If nothing fits well, say so. Don't fill the list with weak guesses. Ask me up to 3 questions about the story that would help you most.\n"
             + "\n"
+            + "Always end with up to 5 similar novels that I can read in English on WTR-LAB, also when you found the right one. Similar means the same kind of leads, relationship and mood, not only the same genre. Put finished novels first. For each one: the title, the link, the number of chapters, if it is finished, and one sentence about why it is similar. Open each page before you list it. If you can't open a page, say that you didn't check it.\n"
+            + "\n"
             + "If I answer \"not this one\", never suggest it again. Go back to steps 3 to 5 with other names and other words.";
 
     private FindPrompt() {}

@@ -226,6 +226,7 @@ public class BookFileTest {
         assertTrue(link.contains("和白月光在一起后") && link.contains("Open it if you can"));
         String file = FindPrompt.write("", true);
         assertTrue(file.contains("<clues>\nThe attached file: the video that tells the story, or a part of it.\n</clues>"));
+        assertTrue(file.contains("up to 5 similar novels that I can read in English on WTR-LAB"));
         assertTrue(file.contains("Start with the attached file") && file.contains("How to search:"));
         String story = FindPrompt.write("A boy reborn in high school");
         assertTrue(!story.contains("The link goes to"));

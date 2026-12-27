@@ -29,6 +29,8 @@
 
         <Button android:id="@+id/attach" style="@style/Second" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
 
+        <TextView android:id="@+id/copied_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:lineSpacingMultiplier="1.15" android:text="@string/also_copied" android:textColor="@color/ink" android:textSize="16sp" android:visibility="gone" />
+
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
             <Button android:id="@+id/copy" style="@style/Second" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" />
             <Button android:id="@+id/send" style="@style/Main" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/send_prompt" />

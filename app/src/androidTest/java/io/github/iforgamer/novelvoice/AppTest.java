@@ -461,6 +461,7 @@ public class AppTest {
             assertTrue(screen.findViewById(R.id.send).isEnabled());
             assertTrue(text(screen, R.id.prompt).contains("Start with the attached file"));
             assertEquals("Take away 1 file", text(screen, R.id.attach));
+            assertEquals(View.VISIBLE, screen.findViewById(R.id.copied_note).getVisibility());
             picture("find");
             click(screen, R.id.attach);
             assertFalse(screen.findViewById(R.id.send).isEnabled());

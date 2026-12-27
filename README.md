@@ -140,5 +140,5 @@ all of them after every push, and publishes a new version only when they pass.
 
 ## How it was made
 
-I chose the features and tested each version on my own phone and tablet. Claude, an AI
+I chose the features and tested the app on my own phone. Claude, an AI
 assistant, wrote most of the code.
